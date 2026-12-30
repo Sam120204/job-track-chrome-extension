@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Job Track</title>
+<link rel="stylesheet" href="ui.css">
+<body class="tracker">
+  <header class="row spread">
+    <h1>Job Track</h1>
+    <div class="row">
+      <p id="message" role="status"></p>
+      <button popovertarget="settings">Settings</button>
+    </div>
+  </header>
+
+  <div id="settings" popover>
+    <label class="row"><input id="autoPopup" type="checkbox"> Pop up automatically on job pages</label>
+    <div class="actions">
+      <button id="csv">Export list as CSV</button>
+      <button id="backup">Back up everything</button>
+      <button id="restore">Restore a backup</button>
+    </div>
+    <p class="muted">Your jobs are stored only in this browser. Removing the extension deletes them.</p>
+    <input id="file" type="file" accept=".json,application/json" hidden>
+  </div>
+
+  <section class="side" aria-label="Jobs">
+    <div class="tools">
+      <input id="search" type="search" placeholder="Search jobs and notes" aria-label="Search jobs and notes">
+      <select id="sort" aria-label="Sort">
+        <option value="recent">Newest</option>
+        <option value="followUp">Follow-up</option>
+        <option value="company">Company</option>
+      </select>
+    </div>
+    <div id="filters" class="filters" role="group" aria-label="Show"></div>
+    <div class="list">
+      <ul id="rows"></ul>
+      <div id="empty" class="empty" hidden></div>
+    </div>
+  </section>
+
+  <main class="detail">
+    <p id="placeholder" class="placeholder muted">Select a job to see its description and notes.</p>
+    <article id="job" hidden>
+      <button id="back" class="quiet">← All jobs</button>
+      <div class="row spread top">
+        <div>
+          <h2 id="title" tabindex="-1"></h2>
+          <p id="summary" class="muted"></p>
+        </div>
+        <a id="link" class="button" target="_blank" rel="noopener noreferrer" style="flex:none">Open posting</a>
+      </div>
+      <form id="form">
+        <div class="group">
+          <label class="field third"><span>Status</span><select name="status"></select></label>
+          <label class="field third"><span>Applied on</span><input name="appliedAt" type="date"></label>
+          <label class="field third"><span>Follow up on</span><input name="followUpAt" type="date"></label>
+          <ol id="history" class="history dates" aria-label="Status history"></ol>
+          <label class="field"><span>Notes</span><textarea name="notes" placeholder="Interview prep, questions to ask, who you spoke to"></textarea></label>
+          <label class="field half"><span>Contact</span><input name="contact" placeholder="Recruiter name or email"></label>
+          <label class="field half"><span>Resume version</span><input name="resume" placeholder="Which resume you sent"></label>
+        </div>
+        <div class="group">
+          <h3>Posting</h3>
+          <label class="field half"><span>Job title</span><input name="title"></label>
+          <label class="field half"><span>Company</span><input name="company"></label>
+          <label class="field third"><span>Location</span><input name="location"></label>
+          <label class="field third"><span>Salary</span><input name="salary"></label>
+          <label class="field third"><span>Employment type</span><input name="employmentType"></label>
+          <label class="field"><span>Job description</span><textarea name="description"></textarea></label>
+        </div>
+      </form>
+      <div class="end"><button id="delete" class="danger">Delete job</button></div>
+    </article>
+  </main>
+
+  <dialog id="confirm" role="alertdialog" aria-labelledby="confirmTitle" aria-describedby="confirmText">
+    <h2 id="confirmTitle">Delete this job?</h2>
+    <p id="confirmText"></p>
+    <form method="dialog" class="row">
+      <button autofocus>Cancel</button>
+      <button class="danger" value="delete">Delete</button>
+    </form>
+  </dialog>
+  <script type="module" src="dashboard.js"></script>
+</body>
+</html>
