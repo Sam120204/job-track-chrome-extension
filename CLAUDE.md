@@ -46,6 +46,13 @@ LinkedIn and Indeed change the URL before the new job's content arrives. `detect
 - `appliedAt` and `followUpAt` are local calendar days (`YYYY-MM-DD`); `savedAt`, `updatedAt` and `history[].at` are ISO timestamps.
 - Page and backup content is untrusted: render with `textContent`, pass links through `safeUrl()`, and keep the formula guard in `toCsv()`.
 
+### UI
+
+- Skills in `.claude/skills/` guide this work: `chrome-extensions` (extension APIs, store publishing), `baseline-ui` and `fixing-accessibility`. They are third-party copies, so do not edit them. `baseline-ui` assumes Tailwind and React; here, follow its design rules with plain CSS and native elements (`dialog`, `popover`, `select`) instead of adding those libraries.
+- Colours are Tailwind's zinc/emerald/amber/red values, as `light-dark()` variables in `src/ui/ui.css`. Emerald is the only accent. No animation or gradients.
+- The card in `content.js` lives in a shadow root and cannot load `ui.css` or import `src/ui/common.js`, so it repeats the colours it needs and the four-step progress bar. Change both together. Build its DOM node by node: job sites may enforce Trusted Types, which rejects `innerHTML`.
+- The dashboard's open job is the URL hash (`dashboard.html#<job id>`), which is how the card and popup link to a job.
+
 ### Adding a job site
 
 Add its host to `manifest.json` (the `all_frames` group if companies embed it in iframes), a branch in `identify()`, and `SELECTORS` if it lacks JSON-LD. Then add URLs to the key test in `test/unit.test.js`. Test fixtures are hand-written approximations, so passing e2e tests do not prove the selectors match the live site.

@@ -4,20 +4,25 @@
 <title>Job Track</title>
 <link rel="stylesheet" href="ui.css">
 <body class="popup">
-  <div class="row spread"><h1>Job Track</h1><button id="dashboard">Open tracker</button></div>
-  <p id="message" class="muted" role="status" style="margin:0">Reading this page…</p>
-  <form id="form" hidden>
-    <label>Job title <input name="title" required></label>
-    <label>Company <input name="company"></label>
-    <div class="row">
-      <button class="primary" value="applied">Mark applied</button>
-      <button value="saved">Save for later</button>
-    </div>
-  </form>
-  <div>
-    <div id="stats" class="muted"></div>
-    <ul id="recent"></ul>
-  </div>
+  <header class="row spread">
+    <h1>Job Track</h1>
+    <button id="dashboard" class="quiet">Open tracker</button>
+  </header>
+  <section aria-label="This page">
+    <p id="message" role="status">Reading this page…</p>
+    <div id="found" class="found" hidden></div>
+    <form id="form" hidden>
+      <label class="field"><span>Job title</span><input name="title" required></label>
+      <label class="field"><span>Company</span><input name="company"></label>
+      <p id="error" class="error" role="alert" hidden></p>
+      <div class="row">
+        <button class="primary" value="applied">Mark applied</button>
+        <button value="saved">Save for later</button>
+      </div>
+    </form>
+  </section>
+  <h2 id="recentTitle" hidden></h2>
+  <ul id="recent" aria-labelledby="recentTitle"></ul>
   <script type="module" src="popup.js"></script>
 </body>
 </html>

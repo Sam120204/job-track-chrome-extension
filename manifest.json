@@ -1,11 +1,11 @@
 {
   "manifest_version": 3,
   "name": "Job Track",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Pops up on job pages and keeps track of what you applied for, when, and the job description.",
   "minimum_chrome_version": "123",
   "icons": { "16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png" },
-  "action": { "default_popup": "src/ui/popup.html", "default_title": "Job Track" },
+  "action": { "default_icon": { "16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png" }, "default_popup": "src/ui/popup.html", "default_title": "Job Track" },
   "options_ui": { "page": "src/ui/dashboard.html", "open_in_tab": true },
   "background": { "service_worker": "src/background.js", "type": "module" },
   "permissions": ["storage", "unlimitedStorage", "alarms", "activeTab", "scripting"],

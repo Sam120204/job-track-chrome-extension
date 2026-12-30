@@ -12,7 +12,7 @@ A Chrome extension that pops up on job pages and keeps a record of what you appl
 - **On a job page** a card offers **Save** or **Mark applied**. It also tells you if you already applied to that job or company.
 - **When you submit an application** and the site confirms it, the job is recorded automatically, with an **Undo** button. English confirmation messages only.
 - **On any other site**, click the toolbar icon to track the page.
-- **The tracker** (toolbar icon, then **Open tracker**) lets you search, edit, set a status, export CSV, and back up or restore. The icon's badge counts follow-ups that are due.
+- **The tracker** (toolbar icon, then **Open tracker**) lets you search, edit, set a status, export CSV, and back up or restore. CSV, backup and restore are under **Settings**. The icon's badge counts follow-ups that are due.
 
 Automatic cards cover LinkedIn, Indeed, Glassdoor, ZipRecruiter, Dice, Wellfound, Handshake, Greenhouse, Lever, Ashby, Workday, SmartRecruiters, Workable, iCIMS and BambooHR.
 
@@ -20,4 +20,4 @@ Everything stays in this browser profile. Removing the extension deletes it, so 
 
 ## License
 
-Apache 2.0
+Apache 2.0. The skills in `.claude/skills/` are third-party and carry their own licenses.

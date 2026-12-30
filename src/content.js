@@ -25,55 +25,99 @@
     host = null;
   }
 
-  function showCard({ heading, title, detail, buttons, key, autoClose }) {
+  const CARD_CSS = `
+    :host { all: initial; position: fixed !important; z-index: 2147483647 !important; right: 16px !important;
+      ${window === top ? 'bottom' : 'top'}: 16px !important; color-scheme: light dark;
+      --text: light-dark(#18181b, #f4f4f5); --muted: light-dark(#52525b, #a1a1aa); --panel: light-dark(#fff, #18181b);
+      --hover: light-dark(#f4f4f5, #27272a); --line: light-dark(#e4e4e7, #3f3f46); --field: light-dark(#a1a1aa, #52525b);
+      --track: light-dark(#d4d4d8, #3f3f46); --accent: light-dark(#047857, #34d399); }
+    * { box-sizing: border-box; margin: 0; }
+    .card { width: min(320px, calc(100vw - 32px)); border-radius: 8px; font: 14px/20px system-ui, sans-serif; text-align: left;
+      color: var(--text); background: var(--panel); border: 1px solid var(--line);
+      box-shadow: 0 10px 15px -3px rgb(0 0 0 / .1), 0 4px 6px -4px rgb(0 0 0 / .1); }
+    header { display: flex; justify-content: space-between; align-items: center; padding: 6px 6px 0 16px; color: var(--muted); }
+    .body { padding: 4px 16px 16px; }
+    .title { font-weight: 600; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+    .detail { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .note { margin-top: 8px; text-wrap: pretty; }
+    .steps { display: flex; gap: 3px; margin-top: 10px; }
+    .steps i { flex: 1; height: 4px; border-radius: 1px; background: var(--track); }
+    .steps i.on { background: var(--accent); }
+    .row { display: flex; gap: 8px; margin-top: 16px; }
+    button { font: inherit; font-weight: 500; cursor: pointer; min-height: 36px; padding: 7px 12px; border-radius: 6px;
+      color: var(--text); background: var(--panel); border: 1px solid var(--field); }
+    button:hover { background: var(--hover); }
+    button.primary { background: #047857; border-color: #047857; color: #fff; }
+    button.primary:hover { background: #065f46; }
+    button.close { width: 32px; min-height: 32px; padding: 0; border: 0; display: grid; place-items: center; color: var(--muted); }
+    button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }`;
+
+  const TRACK = ['saved', 'applied', 'interviewing', 'offer'];
+
+  // buttons: [label, onClick][]; the first is the main action.
+  function showCard({ heading, title, detail, note, status, buttons, key, autoClose }) {
     closeCard();
     host = document.createElement('div');
     host.id = 'job-track-card';
     host.dataset.key = key || '';
     const root = host.attachShadow({ mode: 'open' });
-    const style = document.createElement('style');
-    style.textContent = `
-      :host { all: initial; position: fixed !important; z-index: 2147483647 !important; right: 16px !important;
-        ${window === top ? 'bottom' : 'top'}: 16px !important; color-scheme: light dark; }
-      .card { box-sizing: border-box; width: 300px; padding: 14px; border-radius: 12px;
-        font: 14px/1.4 system-ui, sans-serif; color: light-dark(#1c2430, #e8ebf0);
-        background: light-dark(#fff, #1d232d); border: 1px solid light-dark(#d9dee6, #394353);
-        box-shadow: 0 8px 28px rgb(0 0 0 / .22); }
-      header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;
-        font-size: 12px; font-weight: 600; color: light-dark(#0b6b52, #5fd3b0); }
-      .title { font-weight: 600; overflow-wrap: anywhere; }
-      .detail { font-size: 13px; color: light-dark(#5a6575, #a5afbf); white-space: pre-line; overflow-wrap: anywhere; }
-      .row { display: flex; gap: 8px; margin-top: 12px; }
-      button { font: inherit; cursor: pointer; border-radius: 8px; padding: 6px 12px; color: inherit;
-        background: transparent; border: 1px solid light-dark(#c3cad5, #4a5568); }
-      button.primary { background: #0b6b52; border-color: #0b6b52; color: #fff; }
-      button.close { border: 0; padding: 0 4px; font-size: 18px; line-height: 1; }
-      button:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; }`;
-    const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls, textContent: text || '' });
-    const card = el('div', 'card');
-    card.setAttribute('role', 'status');
-    const header = el('header', '');
-    const close = el('button', 'close', '×');
-    close.setAttribute('aria-label', 'Dismiss');
-    close.onclick = () => {
+    const el = (tag, cls, ...children) => {
+      const node = document.createElement(tag);
+      node.className = cls;
+      node.append(...children);
+      return node;
+    };
+
+    const dismiss = () => {
       closeCard();
       if (key) send({ type: 'dismiss', key });
     };
-    header.append(el('span', '', heading), close);
-    const row = el('div', 'row');
-    for (const [i, [label, onClick]] of buttons.entries()) {
+    const close = el('button', 'close');
+    // Built node by node: sites that enforce Trusted Types can reject innerHTML.
+    const svg = (tag, attrs) => {
+      const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+      for (const [name, value] of Object.entries(attrs)) node.setAttribute(name, value);
+      return node;
+    };
+    const icon = svg('svg', { width: 16, height: 16, viewBox: '0 0 16 16', 'aria-hidden': 'true' });
+    icon.append(svg('path', { d: 'M4 4l8 8M12 4l-8 8', stroke: 'currentColor', 'stroke-width': 1.5, 'stroke-linecap': 'round' }));
+    close.append(icon);
+    close.setAttribute('aria-label', 'Dismiss');
+    close.onclick = dismiss;
+
+    const error = el('p', 'note');
+    error.setAttribute('role', 'alert');
+    const row = el('div', 'row', ...buttons.map(([label, onClick], i) => {
       const b = el('button', i === 0 ? 'primary' : '', label);
       b.onclick = async () => {
         try {
           await onClick();
         } catch (e) {
-          row.replaceChildren(el('span', 'detail', `Job Track: ${e.message}. Reload the page and try again.`));
+          error.textContent = `Not saved: ${e.message}. Reload the page and try again.`;
         }
       };
-      row.append(b);
+      return b;
+    }));
+
+    const text = el('div', '', el('p', 'title', title), el('p', 'detail', detail));
+    if (note) text.append(el('p', 'note', note));
+    text.setAttribute('role', 'status');
+    const body = el('div', 'body', text);
+    if (status) {
+      const steps = el('div', 'steps', ...TRACK.map((_, i) => el('i', i <= TRACK.indexOf(status) ? 'on' : '')));
+      steps.setAttribute('aria-hidden', 'true'); // the heading says it in words
+      body.append(steps);
     }
-    card.append(header, el('div', 'title', title), el('div', 'detail', detail), row);
-    root.append(style, card);
+    body.append(error, row);
+
+    const card = el('section', 'card', el('header', '', el('span', '', heading), close), body);
+    card.setAttribute('aria-label', 'Job Track');
+    card.onkeydown = (e) => {
+      if (e.key !== 'Escape') return;
+      e.stopPropagation();
+      dismiss();
+    };
+    root.append(el('style', '', CARD_CSS), card);
     document.documentElement.append(host);
     if (autoClose) {
       const mine = host;
@@ -81,7 +125,7 @@
     }
   }
 
-  const openTracker = ['Open tracker', () => send({ type: 'openDashboard' })];
+  const openTracker = (id) => ['Open tracker', () => send({ type: 'openDashboard', id })];
 
   function describe(j) {
     return [j.company, j.location, j.salary].filter(Boolean).join(' · ');
@@ -92,8 +136,9 @@
       heading,
       title: saved.title,
       detail: describe(saved),
+      status: saved.status,
       autoClose: 12000,
-      buttons: [openTracker, ['Undo', async () => {
+      buttons: [openTracker(saved.id), ['Undo', async () => {
         await send({ type: 'undo', id: saved.id, previous });
         closeCard();
       }]],
@@ -109,24 +154,24 @@
   }
 
   function showJobCard({ tracked, sameCompany }) {
-    const applied = ['Mark applied', () => trackNow('applied', '✓ Marked as applied')];
+    const applied = ['Mark applied', () => trackNow('applied', 'Marked as applied')];
     if (tracked) {
       const when = tracked.appliedAt ? ` on ${new Date(`${tracked.appliedAt}T00:00`).toLocaleDateString()}` : '';
       showCard({
         heading: tracked.status === 'saved' ? 'Saved, not applied yet'
-          : tracked.status === 'applied' ? `✓ You applied${when}` : `Status: ${tracked.status}`,
-        title: tracked.title, detail: describe(tracked), key: job.key,
-        buttons: tracked.status === 'saved' ? [applied, openTracker] : [openTracker],
+          : tracked.status === 'applied' ? `You applied${when}` : `Status: ${tracked.status}`,
+        title: tracked.title, detail: describe(tracked), status: tracked.status, key: job.key,
+        buttons: tracked.status === 'saved' ? [applied, openTracker(tracked.id)] : [openTracker(tracked.id)],
       });
       return;
     }
     const others = sameCompany.length
-      ? `\nYou already applied here: ${sameCompany.slice(0, 2).map((j) => j.title).join(', ')}` +
+      ? `You already applied here: ${sameCompany.slice(0, 2).map((j) => j.title).join(', ')}` +
         (sameCompany.length > 2 ? ` and ${sameCompany.length - 2} more` : '')
       : '';
     showCard({
-      heading: 'Track this job?', title: job.title, detail: describe(job) + others, key: job.key,
-      buttons: [['Save', () => trackNow('saved', '✓ Saved for later')], applied],
+      heading: 'Track this job?', title: job.title, detail: describe(job), note: others, key: job.key,
+      buttons: [['Save', () => trackNow('saved', 'Saved for later')], applied],
     });
   }
 
@@ -157,12 +202,12 @@
         heading: 'Application sent',
         title: 'Which job was this?',
         detail: 'Job Track could not tell. Open the job posting and choose “Mark applied”.',
-        buttons: [openTracker],
+        buttons: [openTracker()],
       });
     } else if (result.previous && result.previous.status !== 'saved') {
       // Reloaded confirmation page: nothing new to announce.
     } else {
-      showResult(result, '✓ Application tracked');
+      showResult(result, 'Application tracked');
     }
   }
 

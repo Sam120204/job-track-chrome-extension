@@ -121,15 +121,21 @@ const handlers = {
     return { count };
   },
 
-  async openDashboard() {
-    await chrome.runtime.openOptionsPage();
+  async openDashboard({ id }) {
+    if (id) await chrome.tabs.create({ url: chrome.runtime.getURL(`src/ui/dashboard.html#${id}`) });
+    else await chrome.runtime.openOptionsPage();
   },
 };
 
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (!Object.hasOwn(handlers, msg?.type)) return;
-  serialize(() => handlers[msg.type](msg, sender.tab))
-    .then((r) => reply(r || {}), (e) => reply({ error: e.message }));
+  (async () => {
+    try {
+      reply(await serialize(() => handlers[msg.type](msg, sender.tab)) || {});
+    } catch (e) {
+      reply({ error: e.message });
+    }
+  })();
   return true; // reply asynchronously
 });
 

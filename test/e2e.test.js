@@ -54,7 +54,10 @@ before(async () => {
   await context.route(/^https?:/, (route) => {
     const u = new URL(route.request().url());
     const body = pages[u.origin + u.pathname];
-    return route.fulfill({ status: body ? 200 : 404, contentType: 'text/html; charset=utf-8', body: body || '' });
+    const headers = { 'content-type': 'text/html; charset=utf-8' };
+    // One strict site, to prove the card and extraction work under Trusted Types.
+    if (u.hostname.endsWith('greenhouse.io')) headers['content-security-policy'] = "require-trusted-types-for 'script'; script-src 'none'; style-src 'none'";
+    return route.fulfill({ status: body ? 200 : 404, headers, body: body || '' });
   });
   worker = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker');
 });
@@ -146,15 +149,18 @@ test('dashboard lists, edits and deletes jobs', async (t) => {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e));
   await page.getByRole('button', { name: 'Data Engineer' }).click();
-  await page.getByLabel('Notes').fill('Call Sam');
+  await page.getByLabel('Notes', { exact: true }).fill('Call Sam');
   await page.waitForTimeout(800); // saved while still focused
-  await page.locator('dialog select[name=status]').selectOption('interviewing');
-  await page.getByText('→ Interviewing').waitFor();
+  await page.locator('select[name=status]').selectOption('interviewing');
+  await page.locator('#history').getByText('Interviewing').waitFor();
   if (process.env.SCREENSHOTS) await page.screenshot({ path: `${process.env.SCREENSHOTS}/detail.png` });
   const [job] = await stored();
   assert.deepEqual([job.notes, job.status], ['Call Sam', 'interviewing']);
-  page.on('dialog', (d) => d.accept());
-  await page.getByRole('button', { name: 'Delete' }).click();
+  await page.getByRole('button', { name: 'Delete job' }).click();
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  assert.equal((await stored()).length, 1);
+  await page.getByRole('button', { name: 'Delete job' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
   await page.getByText('No jobs yet').waitFor();
   assert.deepEqual(await stored(), []);
   assert.deepEqual(errors, []);
@@ -182,4 +188,24 @@ test('popup tracks a page on an unsupported site', async (t) => {
   await page.getByText('Tracked as applied').waitFor();
   assert.deepEqual((await stored()).map((j) => [j.title, j.status]), [['Staff Dev', 'applied']]);
   assert.deepEqual(errors, []);
+});
+
+test('dashboard: linked job opens, and unsaved text survives switching jobs', async (t) => {
+  const make = (id, title, status) => ({
+    id, key: `k:${id}`, site: 's', url: 'https://x.test/', title, company: 'Acme', location: '', salary: '', employmentType: '',
+    description: '', status, appliedAt: '', followUpAt: '', notes: '', contact: '', resume: '',
+    savedAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z', history: [],
+  });
+  await worker.evaluate((jobs) => chrome.storage.local.set({ jobs }), { a: make('a', 'First', 'saved'), b: make('b', 'Second', 'applied') });
+  const page = await open(t, new URL('ui/dashboard.html#b', worker.url()).href);
+  await page.getByRole('heading', { name: 'Second' }).waitFor();
+  await page.getByLabel('Contact').fill('Sam');
+  await page.getByRole('button', { name: 'First' }).click();
+  await page.getByRole('heading', { name: 'First' }).waitFor();
+  assert.equal(await page.getByLabel('Contact').inputValue(), '');
+  await page.goBack();
+  await page.getByRole('heading', { name: 'Second' }).waitFor();
+  assert.equal(await page.getByLabel('Contact').inputValue(), 'Sam');
+  await page.getByRole('button', { name: /^Saved/ }).click();
+  assert.equal(await page.locator('#rows li').count(), 1);
 });
