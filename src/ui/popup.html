@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Job Track</title>
+<link rel="stylesheet" href="ui.css">
+<body class="popup">
+  <div class="row spread"><h1>Job Track</h1><button id="dashboard">Open tracker</button></div>
+  <p id="message" class="muted" role="status" style="margin:0">Reading this page…</p>
+  <form id="form" hidden>
+    <label>Job title <input name="title" required></label>
+    <label>Company <input name="company"></label>
+    <div class="row">
+      <button class="primary" value="applied">Mark applied</button>
+      <button value="saved">Save for later</button>
+    </div>
+  </form>
+  <div>
+    <div id="stats" class="muted"></div>
+    <ul id="recent"></ul>
+  </div>
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

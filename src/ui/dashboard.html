@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Job Track</title>
+<link rel="stylesheet" href="ui.css">
+<body class="dashboard">
+  <div class="row spread">
+    <div><h1>Job Track</h1><div id="stats" class="muted"></div></div>
+    <div class="row">
+      <button id="csv">Export CSV</button>
+      <button id="backup">Back up</button>
+      <button id="restore">Restore</button>
+      <input id="file" type="file" accept=".json,application/json" hidden>
+    </div>
+  </div>
+  <div class="row">
+    <input id="search" type="search" placeholder="Search title, company, description, notes" aria-label="Search">
+    <select id="filter" aria-label="Filter by status"></select>
+    <select id="sort" aria-label="Sort">
+      <option value="recent">Newest first</option>
+      <option value="followUp">Follow-up date</option>
+      <option value="company">Company</option>
+    </select>
+  </div>
+  <div id="message" role="status" hidden></div>
+  <div class="table">
+    <table>
+      <thead><tr><th>Job</th><th>Company</th><th>Status</th><th>Applied</th><th>Follow up</th><th>Location</th><th>Salary</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <div id="empty" class="empty muted"></div>
+  </div>
+  <label class="row" style="display:flex"><input id="autoPopup" type="checkbox" style="width:auto"> <span style="width:auto">Pop up automatically on job pages</span></label>
+
+  <dialog id="dialog" aria-labelledby="dialogTitle">
+    <div class="row spread"><h1 id="dialogTitle"></h1><button id="close">Done</button></div>
+    <a id="link" target="_blank" rel="noopener noreferrer">Open posting</a>
+    <form id="form" class="grid">
+      <label>Job title <input name="title"></label>
+      <label>Company <input name="company"></label>
+      <label>Status <select name="status"></select></label>
+      <label>Applied on <input name="appliedAt" type="date"></label>
+      <label>Follow up on <input name="followUpAt" type="date"></label>
+      <label>Location <input name="location"></label>
+      <label>Salary <input name="salary"></label>
+      <label>Employment type <input name="employmentType"></label>
+      <label>Contact <input name="contact" placeholder="Recruiter name or email"></label>
+      <label>Resume version <input name="resume" placeholder="Which resume you sent"></label>
+      <label class="wide">Notes <textarea name="notes" rows="4"></textarea></label>
+      <label class="wide">Job description <textarea name="description" rows="12"></textarea></label>
+    </form>
+    <div class="row spread"><div id="history" class="muted"></div><button id="delete" class="danger">Delete</button></div>
+  </dialog>
+  <script type="module" src="dashboard.js"></script>
+</body>
+</html>

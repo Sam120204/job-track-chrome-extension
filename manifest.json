@@ -1,0 +1,42 @@
+{
+  "manifest_version": 3,
+  "name": "Job Track",
+  "version": "0.1.0",
+  "description": "Pops up on job pages and keeps track of what you applied for, when, and the job description.",
+  "minimum_chrome_version": "123",
+  "icons": { "16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png" },
+  "action": { "default_popup": "src/ui/popup.html", "default_title": "Job Track" },
+  "options_ui": { "page": "src/ui/dashboard.html", "open_in_tab": true },
+  "background": { "service_worker": "src/background.js", "type": "module" },
+  "permissions": ["storage", "unlimitedStorage", "alarms", "activeTab", "scripting"],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.linkedin.com/*",
+        "https://*.indeed.com/*",
+        "https://www.glassdoor.com/*",
+        "https://www.ziprecruiter.com/*",
+        "https://www.dice.com/*",
+        "https://wellfound.com/*",
+        "https://*.joinhandshake.com/*"
+      ],
+      "js": ["src/lib/extract.js", "src/content.js"]
+    },
+    {
+      "matches": [
+        "https://*.greenhouse.io/*",
+        "https://jobs.lever.co/*",
+        "https://jobs.eu.lever.co/*",
+        "https://jobs.ashbyhq.com/*",
+        "https://*.myworkdayjobs.com/*",
+        "https://*.myworkdaysite.com/*",
+        "https://jobs.smartrecruiters.com/*",
+        "https://apply.workable.com/*",
+        "https://*.icims.com/*",
+        "https://*.bamboohr.com/*"
+      ],
+      "all_frames": true,
+      "js": ["src/lib/extract.js", "src/content.js"]
+    }
+  ]
+}
