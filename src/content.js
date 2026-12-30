@@ -30,7 +30,7 @@
     :host { all: initial; position: fixed !important; z-index: 2147483647 !important; right: 16px !important;
       ${window === top ? 'bottom' : 'top'}: 16px !important; color-scheme: light dark;
       --text: light-dark(#18181b, #f4f4f5); --muted: light-dark(#52525b, #a1a1aa); --panel: light-dark(#fff, #18181b);
-      --hover: light-dark(#f4f4f5, #27272a); --line: light-dark(#e4e4e7, #3f3f46); --field: light-dark(#a1a1aa, #52525b);
+      --hover: light-dark(#f4f4f5, #27272a); --line: light-dark(#e4e4e7, #3f3f46); --field: light-dark(#d4d4d8, #3f3f46);
       --track: light-dark(#d4d4d8, #3f3f46); --accent: light-dark(#047857, #34d399); }
     * { box-sizing: border-box; margin: 0; }
     .card { width: min(320px, calc(100vw - 32px)); border-radius: 12px; font: 14px/20px system-ui, sans-serif; text-align: left;
@@ -49,7 +49,7 @@
     .steps i { flex: 1; height: 4px; border-radius: 1px; background: var(--track); }
     .steps i.on { background: var(--accent); }
     .row { display: flex; gap: 8px; margin-top: 16px; }
-    button { font: inherit; font-weight: 500; cursor: pointer; min-height: 36px; padding: 7px 12px; border-radius: 6px;
+    button { font: inherit; font-weight: 500; cursor: pointer; min-height: 36px; padding: 7px 14px; border-radius: 8px;
       color: var(--text); background: var(--panel); border: 1px solid var(--field); }
     button:hover { background: var(--hover); }
     button.primary { background: #047857; border-color: #047857; color: #fff; }

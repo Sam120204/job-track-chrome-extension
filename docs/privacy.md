@@ -4,7 +4,7 @@ Last updated: December 30, 2026
 
 Job Track is a Chrome extension that recognises job postings and keeps a list of the jobs you save or apply to. This policy explains what it reads, what it keeps and who can see it.
 
-In short: your jobs are kept in your own browser. The developer has no server and cannot see them. If you connect Google Sheets, they are also copied to your own Google Drive.
+In short: your jobs are kept in your own browser and, if you connect Google Sheets, copied to your own Google Drive. The developer has no server and cannot see them.
 
 ## What Job Track reads
 
@@ -27,7 +27,7 @@ It does not read what you type into web pages, such as application forms and pas
 
 All of this is stored by Chrome on your computer. It is not sent to the developer or to anyone else, with one exception that you control:
 
-**Google Sheets, only if you connect it.** Your saved jobs, with your notes and contacts, are sent over an encrypted connection to Google and stored in a spreadsheet in your own Google Drive. Chrome handles the Google sign-in, so Job Track never sees your password. It can only open files that it created. When you connect, it also reads that spreadsheet to restore your jobs. Google handles the data under the [Google Privacy Policy](https://policies.google.com/privacy).
+**Google Sheets, only if you connect it.** You are offered this when you first turn Job Track on, and can decline. Your saved jobs, with your notes and contacts, are then sent automatically over an encrypted connection to Google and stored in a spreadsheet in your own Google Drive. Chrome handles the Google sign-in, so Job Track never sees your password. It can only open files that it created. When you connect, it also reads that spreadsheet to restore your jobs. Google handles the data under the [Google Privacy Policy](https://policies.google.com/privacy).
 
 Job Track has no analytics, advertising or tracking.
 
@@ -42,7 +42,7 @@ The use of information received from Google APIs will adhere to the [Chrome Web 
 - Jobs are kept until you delete them. **Delete job** in the tracker removes one.
 - **Settings** in the tracker lets you export a CSV file or a full backup.
 - Removing the extension from Chrome deletes everything it stored on your computer.
-- **Disconnect** under **Settings** stops the copying to Google. The spreadsheet stays in your Drive until you delete it there. You can also remove Job Track's access in your [Google Account](https://myaccount.google.com/connections).
+- Unticking **Sync to Google Sheets** in **Settings** stops the copying to Google. The spreadsheet stays in your Drive until you delete it there. You can also remove Job Track's access in your [Google Account](https://myaccount.google.com/connections).
 
 ## Changes
 

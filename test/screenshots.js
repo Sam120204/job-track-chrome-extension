@@ -42,6 +42,8 @@ const { context, worker, ui } = await launch({ 'https://careers.example.com/staf
   { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2, colorScheme: 'light' });
 await worker.evaluate((all) => chrome.storage.local.set({ jobs: all }), Object.fromEntries(jobs.map((j) => [j.id, j])));
 
+await worker.evaluate(() => chrome.storage.local.set({ sheets: { id: 'x', url: 'https://docs.google.com/', syncedAt: new Date().toISOString(), error: '', signIn: false, deleted: [] } }));
+
 async function shoot(name, url, ready, { width = 1280, height = 800, colorScheme = 'light', scale = 'device', omitBackground = false } = {}) {
   const page = await context.newPage();
   await page.setViewportSize({ width, height });
@@ -83,8 +85,7 @@ try {
   }, store);
   await shoot('../store/3-tracker', ui('dashboard.html'), rows, store);
   await shoot('../store/4-job', ui(`dashboard.html#${jobs[0].id}`), rows, store);
-  await worker.evaluate(() => chrome.storage.local.set({ sheets: { id: 'x', url: 'https://docs.google.com/', syncedAt: new Date().toISOString(), error: '', deleted: [] } }));
-  await shoot('../store/5-google-sheets', ui('dashboard.html'), async (p) => { await rows(p); await p.getByRole('button', { name: 'Settings' }).click(); }, store);
+  await shoot('../store/5-dark', ui('dashboard.html'), rows, { ...store, colorScheme: 'dark' });
   await shoot('../store/promo-440x280', 'about:blank', draw(`<body style="margin:0;height:280px;display:grid;place-content:center;justify-items:center;background:#fafafa;color:#18181b;font:600 32px/40px system-ui">
     <img src="${icon}" width="96" height="96" alt=""><div style="margin-top:16px">Job Track</div><div style="font:400 18px/28px system-ui;color:#52525b">Every job you applied to, in one list</div>`),
   { ...store, width: 440, height: 280 });

@@ -49,3 +49,15 @@ export function jobRow(job, onOpen) {
   button.onclick = onOpen;
   return el('li', '', button);
 }
+
+// Signs in to Google if needed, then has the service worker connect or sync the sheet.
+// Called from a page, because signing in can open a window.
+export async function askGoogle(type) {
+  if (chrome.runtime.getManifest().oauth2.client_id.startsWith('YOUR_')) {
+    throw new Error('Google Sheets is not set up in this copy yet: see docs/google-sheets.md.');
+  }
+  await chrome.identity.getAuthToken({ interactive: true });
+  const result = await chrome.runtime.sendMessage({ type });
+  if (result.error) throw new Error(result.error);
+  return result;
+}

@@ -89,7 +89,7 @@ async function getToken() {
   try {
     return (await chrome.identity.getAuthToken({ interactive: false })).token;
   } catch {
-    throw new Error('Google needs you to sign in again. Choose “Sync now”.');
+    throw Object.assign(new Error('Sync is paused.'), { signIn: true });
   }
 }
 
@@ -112,7 +112,7 @@ async function call(url, body, retry = true) {
   }
   const data = await response.json().catch(() => ({}));
   if (response.ok) return data;
-  if (response.status === 404) throw new Error('The sheet is gone from Google Drive. Disconnect, then connect again to make a new one.');
+  if (response.status === 404) throw new Error('The sheet is gone from Google Drive. In Settings, turn sync off and on to make a new one.');
   throw new Error(`Google said: ${data.error?.message || response.status}`);
 }
 
@@ -150,7 +150,7 @@ async function read(id, from, to) {
   const isHeading = (r) => r.dataFilters?.some((f) => f.gridRange?.endRowIndex === 1);
   const headings = valueRanges.find(isHeading)?.valueRange?.values?.[0] || [];
   if (HEADINGS.some((h, i) => headings[i] !== h)) {
-    throw new Error('The columns in the sheet were moved or renamed. Undo that in Google Sheets, or move the file to the trash and connect again.');
+    throw new Error('The columns in the sheet were moved or renamed. Undo that in Google Sheets, or move the file to the trash, then turn sync off and on in Settings.');
   }
   const rows = valueRanges.find((r) => !isHeading(r))?.valueRange?.values || [];
   return rows.slice(1).map((row) => Array.from({ length: to - from }, (_, i) => String(row[i] ?? '')));

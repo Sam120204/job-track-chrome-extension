@@ -1,6 +1,6 @@
 # Chrome Web Store listing: Job Track
 
-> Last updated: 2026-12-30, for version 0.5.0
+> Last updated: 2026-12-30, for version 0.6.0
 
 Copy each section into the matching field of the [Developer Dashboard](https://chrome.google.com/webstore/devconsole). Items marked **YOU** need something only the publisher has.
 
@@ -37,10 +37,11 @@ FEATURES
 • Warns you about repeats. The card tells you if you already applied to that job or that company.
 • Follows each job through. Set a status from saved to offer, add notes, a contact and the resume you sent, and get a reminder on the toolbar icon when a follow-up is due.
 • Finds anything. Search all your jobs from the toolbar icon or in the full tracker.
-• Your data is yours. Export to CSV, back up to a file, or connect Google Sheets to keep a copy in your own Google Drive.
+• Fills in a Google Sheet for you. Connect once, and every job and change is copied to a spreadsheet in your own Google Drive.
+• Your data is yours. Export to CSV or back up to a file at any time.
 
 HOW TO USE
-1. After installing, read what Job Track does with the pages you open, and agree to turn it on.
+1. After installing, read what Job Track does with the pages you open, then agree and connect Google Sheets. You can also keep your jobs only in your browser.
 2. Open any job posting. Choose Save or Mark applied on the card, or just apply.
 3. Click the Job Track icon to see your jobs, or Open tracker for the full list.
 If a page is not recognised, click the icon and add it yourself.
@@ -67,7 +68,7 @@ All are in [docs/store](docs/store), made by `npm run screenshots` from made-up 
 | Field | File |
 | --- | --- |
 | Store icon, 128×128 | `icon-128.png` |
-| Screenshots, 1280×800, in this order | `1-card.png`, `2-popup.png`, `3-tracker.png`, `4-job.png`, `5-google-sheets.png` |
+| Screenshots, 1280×800, in this order | `1-card.png`, `2-popup.png`, `3-tracker.png`, `4-job.png`, `5-dark.png` |
 | Small promo tile, 440×280 | `promo-440x280.png` |
 | Marquee promo tile, 1400×560 | Not made. Optional |
 
@@ -83,7 +84,7 @@ All are in [docs/store](docs/store), made by `npm run screenshots` from made-up 
 | --- | --- |
 | `storage` | Saves the user's list of jobs, notes and settings in their browser. |
 | `unlimitedStorage` | Each saved job includes the full job description. A long job search can exceed the default storage limit, and the user would lose jobs without this. |
-| `alarms` | Updates the count of due follow-ups on the toolbar icon each hour, and copies changes to Google Sheets shortly after they are made if the user connected it. |
+| `alarms` | Updates the count of due follow-ups on the toolbar icon each hour, and makes sure changes reach the user's Google Sheet, if connected, when the first attempt fails. |
 | `activeTab` | When the user clicks the toolbar icon, reads the current page to fill in the job title and company, including on pages that were not recognised automatically. |
 | `scripting` | Runs the extension's own bundled page reader in the current tab when the user clicks the toolbar icon. Used only together with `activeTab`. |
 | `identity` | Lets the user sign in with Google if they choose to connect Google Sheets. The only scope is `drive.file`, which is limited to files the extension created. |
@@ -126,14 +127,14 @@ All are in [docs/store](docs/store), made by `npm run screenshots` from made-up 
 Paste into the test instructions field, if there is one:
 
 ```
-1. On install, a welcome page explains what is read. Choose "Agree and turn on". Nothing is read before that.
+1. On install, a welcome page explains what is read. Choose "Agree and connect Google Sheets", or "Agree, but keep jobs only in this browser" to test without a Google account. Nothing is read before that.
 2. Open any single job posting, for example one from a company's Greenhouse or Lever job board. Within a few seconds a card appears at the bottom right.
 3. Choose Save, then Open tracker, to see the saved job.
-4. Google Sheets (Settings in the tracker) is optional and can be tested with any Google account.
+4. If connected, the job appears in a "Job Track" spreadsheet in that account's Drive within seconds.
 ```
 
 ## Version history
 
 | Version | Date | Changes | Status |
 | --- | --- | --- | --- |
-| 0.5.0 | 2026-12-30 | First store version: job detection on any site, tracker, Google Sheets sync, consent on first run | Draft |
+| 0.6.0 | 2026-12-30 | First store version: job detection on any site, tracker, Google Sheets sync, consent on first run | Draft |

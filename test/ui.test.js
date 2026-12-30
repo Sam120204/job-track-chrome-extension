@@ -35,7 +35,7 @@ test('dashboard lists, edits and deletes jobs', async (t) => {
   await page.getByRole('button', { name: 'Data Engineer' }).click();
   await page.getByLabel('Notes', { exact: true }).fill('Call Sam');
   await page.waitForTimeout(800); // saved while still focused
-  await page.locator('select[name=status]').selectOption('interviewing');
+  await page.getByRole('group', { name: 'Status', exact: true }).getByRole('button', { name: 'Interviewing' }).click();
   await page.locator('#history').getByText('Interviewing').waitFor();
   const [job] = await ext.stored();
   assert.deepEqual([job.notes, job.status], ['Call Sam', 'interviewing']);
@@ -83,7 +83,7 @@ test('dashboard: linked job opens, and unsaved text survives switching jobs', as
   await page.goBack();
   await page.getByRole('heading', { name: 'Second' }).waitFor();
   assert.equal(await page.getByLabel('Contact').inputValue(), 'Sam');
-  await page.getByRole('button', { name: /^Saved/ }).click();
+  await page.locator('#filters').getByRole('button', { name: /^Saved/ }).click();
   assert.equal(await page.locator('#rows li').count(), 1);
 });
 
@@ -132,31 +132,41 @@ test('Google Sheets: connect, sync, survive a failure, and restore', async (t) =
   });
   await page.goto(ext.ui('dashboard.html'));
   await page.getByRole('button', { name: 'Settings' }).click();
-  await page.getByRole('button', { name: 'Connect Google Sheets' }).click();
-  await page.getByText('Last synced').waitFor();
+  await page.getByLabel('Sync to Google Sheets').check();
+  await page.getByText(/^Synced /).waitFor();
   assert.deepEqual(await titles(), ['First', 'Second']);
 
-  // A change schedules a sync, and a deletion is remembered while Google is failing.
+  // Changes sync by themselves, and a deletion is remembered while Google is failing.
+  await page.evaluate(() => chrome.runtime.sendMessage({ type: 'update', id: 'b', patch: { title: 'Renamed' } }));
+  await assert.doesNotReject(async () => { while (!(await titles()).includes('Renamed')) await page.waitForTimeout(200); });
   await ext.worker.evaluate(() => { google.fail = 500; });
   await page.evaluate(() => chrome.runtime.sendMessage({ type: 'remove', id: 'a' }));
-  await page.waitForFunction(() => chrome.alarms.get('sheets'));
-  await page.getByRole('button', { name: 'Sync now' }).click();
   await page.getByText('Google said: Something broke').waitFor();
-  assert.ok(await page.locator('#syncFailed').isVisible());
   assert.ok(await page.evaluate(() => chrome.alarms.get('sheets')), 'it will try again');
   await ext.worker.evaluate(() => { google.fail = null; });
-  await page.getByRole('button', { name: 'Sync now' }).click();
-  await page.locator('#syncFailed').waitFor({ state: 'hidden' });
-  assert.deepEqual(await titles(), ['Second']);
+  await page.evaluate(() => chrome.runtime.sendMessage({ type: 'update', id: 'b', patch: { notes: 'x' } }));
+  await page.getByText(/^Synced /).waitFor();
+  assert.deepEqual(await titles(), ['Renamed']);
   assert.equal(await page.evaluate(() => chrome.alarms.get('sheets')), undefined);
 
+  // A lapsed sign-in is the one thing that needs a click.
+  await ext.worker.evaluate(() => { chrome.identity.getAuthToken = async () => { throw new Error('revoked'); }; });
+  await page.evaluate(() => chrome.runtime.sendMessage({ type: 'update', id: 'b', patch: { notes: 'y' } }));
+  const signIn = page.getByRole('button', { name: 'Sign in again' });
+  await signIn.waitFor();
+  await ext.worker.evaluate(() => { chrome.identity.getAuthToken = async () => ({ token: 'token' }); });
+  await page.keyboard.press('Escape'); // Settings covers it
+  await signIn.click();
+  await page.getByText(/^Synced /).waitFor();
+
   // As after a reinstall: an empty tracker gets its jobs back.
-  await page.getByRole('button', { name: 'Disconnect' }).click();
-  await page.getByRole('button', { name: 'Connect Google Sheets' }).waitFor();
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByLabel('Sync to Google Sheets').uncheck();
+  await page.locator('#synced').waitFor({ state: 'hidden' });
   await ext.worker.evaluate(() => chrome.storage.local.clear());
-  await page.getByRole('button', { name: 'Connect Google Sheets' }).click();
+  await page.getByLabel('Sync to Google Sheets').check();
   await page.getByText('Added 1 job from the sheet').waitFor();
-  assert.deepEqual((await ext.stored()).map((j) => j.title), ['Second']);
+  assert.deepEqual((await ext.stored()).map((j) => j.title), ['Renamed']);
 });
 
 test('nothing is read until the user agrees on the welcome page', async (t) => {
@@ -172,7 +182,13 @@ test('nothing is read until the user agrees on the welcome page', async (t) => {
   assert.equal(await site.locator('#job-track-card').count(), 0);
   assert.deepEqual(await worker.evaluate(() => chrome.storage.session.get()), {});
 
-  await welcome.getByRole('button', { name: 'Agree and turn on' }).click();
+  // Connecting Google is part of agreeing. If it fails, the reason is shown and jobs are still tracked.
+  await worker.evaluate(fakeGoogle);
+  await welcome.evaluate(() => { chrome.identity.getAuthToken = async () => { throw new Error('Closed'); }; chrome.runtime.getManifest = () => ({ oauth2: { client_id: 'test' } }); });
+  await welcome.getByRole('button', { name: 'Agree and connect Google Sheets' }).click();
+  await welcome.getByText('did not connect: Closed').waitFor();
+  await welcome.evaluate(() => { chrome.identity.getAuthToken = async () => ({ token: 'token' }); });
+  await welcome.getByRole('button', { name: 'Agree and connect Google Sheets' }).click();
   await welcome.getByText('Job Track is on').waitFor();
   await cardText(site, 'Track this job?'); // without a reload
 });

@@ -8,25 +8,22 @@
   <main>
     <h1 class="brand"><img src="../../icons/48.png" alt="" width="24" height="24">Job Track</h1>
     <div id="ask">
-      <h2>Before Job Track can spot jobs, it needs your OK</h2>
-      <p>To recognise job postings on any site, Job Track reads the pages you open. This is what it does with them:</p>
+      <h2>Every job you apply to, in one Google Sheet</h2>
+      <p>Apply as you normally do. Job Track notices the job and adds it to a sheet in your Google Drive.</p>
+      <h3>What you are agreeing to</h3>
       <ul>
-        <li><strong>It checks each page for a job.</strong> Pages that are not about a job are ignored, and nothing from them is kept.</li>
-        <li><strong>On a job page, it reads the posting.</strong> That is the title, company, location, salary, description and web address. They are saved when you choose Save or Mark applied, or when you apply.</li>
-        <li><strong>It notices when you apply.</strong> It checks whether a button you click submits an application, then looks for the site’s confirmation. It does not read what you type into forms.</li>
-        <li><strong>Your jobs stay in this browser.</strong> The developer cannot see them. If you later choose to connect Google Sheets, your saved jobs and notes are also copied to your own Google Drive.</li>
+        <li>Job Track reads the pages you open, to recognise job postings and notice when an application is sent. Other pages are ignored, and what you type into forms is never read.</li>
+        <li>It keeps the jobs you save or apply to in this browser, and copies them with your notes to your own Google Sheet. It can only open files it created.</li>
+        <li>The developer cannot see any of it. <a href="https://github.com/Sam120204/job-track-chrome-extension/blob/main/docs/privacy.md" target="_blank" rel="noopener noreferrer">Privacy policy</a></li>
       </ul>
       <p id="error" class="error" role="alert"></p>
-      <div class="row">
-        <button id="agree" class="primary">Agree and turn on</button>
-        <button id="decline">Not now</button>
-      </div>
-      <p class="muted">Nothing is read until you agree. <a href="https://github.com/Sam120204/job-track-chrome-extension/blob/main/docs/privacy.md" target="_blank" rel="noopener noreferrer">Read the privacy policy</a></p>
+      <button id="agree" class="primary">Agree and connect Google Sheets</button>
+      <button id="skip" class="link">Agree, but keep jobs only in this browser</button>
     </div>
     <div id="done" hidden>
-      <h2 id="doneTitle" tabindex="-1"></h2>
+      <h2 id="doneTitle" tabindex="-1">Job Track is on</h2>
       <p id="doneText"></p>
-      <div class="row"><button id="tracker">Open tracker</button></div>
+      <button id="tracker">See your jobs</button>
     </div>
   </main>
   <script type="module" src="welcome.js"></script>

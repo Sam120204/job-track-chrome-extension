@@ -156,15 +156,21 @@ const handlers = {
 
 // --- Google Sheets ----------------------------------------------------------
 
-// While connected, `sheets` in storage is { id, url, syncedAt, error, deleted: [job id] }.
+// While connected, `sheets` in storage is { id, url, syncedAt, error, signIn, deleted: [job id] }.
 const getSheets = async () => (await chrome.storage.local.get('sheets')).sheets;
 const patchSheets = (id, change) => serialize(async () => {
   const sheets = await getSheets();
   if (sheets?.id === id) await chrome.storage.local.set({ sheets: { ...sheets, ...change(sheets) } });
 });
 
-// The first try is half a minute after the last change. It repeats hourly until one succeeds.
-const syncSoon = () => chrome.alarms.create('sheets', { delayInMinutes: 0.5, periodInMinutes: 60 });
+// A few seconds after the last change. The alarm covers a worker that is stopped before
+// then, and repeats hourly until a sync succeeds.
+let soon;
+function syncSoon() {
+  clearTimeout(soon);
+  soon = setTimeout(() => sync().catch(() => {}), 3000);
+  return chrome.alarms.create('sheets', { delayInMinutes: 0.5, periodInMinutes: 60 });
+}
 let changes = 0; // compared only within one sync, which keeps the worker alive
 
 let syncing = null;
@@ -179,11 +185,11 @@ async function syncOnce() {
   try {
     await writeSheet(sheets.id, Object.values(await getJobs()), sheets.deleted);
     await patchSheets(sheets.id, (now) => ({
-      syncedAt: new Date().toISOString(), error: '', deleted: now.deleted.filter((id) => !sheets.deleted.includes(id)),
+      syncedAt: new Date().toISOString(), error: '', signIn: false, deleted: now.deleted.filter((id) => !sheets.deleted.includes(id)),
     }));
     if (changes === before) await chrome.alarms.clear('sheets');
   } catch (e) {
-    await patchSheets(sheets.id, () => ({ error: e.message }));
+    await patchSheets(sheets.id, () => ({ error: e.message, signIn: Boolean(e.signIn) }));
     throw e;
   }
 }
@@ -196,7 +202,7 @@ const sheetHandlers = {
     // A sheet from before a reinstall, or from another computer, brings its jobs back.
     const jobs = parseBackup({ jobs: await readSheet(file.id) });
     const { count } = await serialize(async () => {
-      await chrome.storage.local.set({ sheets: { ...file, syncedAt: '', error: '', deleted: [] } });
+      await chrome.storage.local.set({ sheets: { ...file, syncedAt: '', error: '', signIn: false, deleted: [] } });
       return merge(jobs);
     });
     await sync();

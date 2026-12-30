@@ -16,7 +16,7 @@ A Chrome extension that spots job postings on any site and keeps a record of wha
 
 1. Open `chrome://extensions` and turn on **Developer mode**.
 2. Choose **Load unpacked** and select this folder. There is nothing to build.
-3. On the page that opens, read what Job Track does with the pages you visit, and choose **Agree and turn on**. It reads nothing before that.
+3. On the page that opens, read what Job Track does with the pages you visit, and choose **Agree and connect Google Sheets**, or keep your jobs only in this browser. It reads nothing before you agree.
 
 Chrome will say the extension can read data on all websites. It needs that to recognise jobs on company career sites. Nothing leaves your browser unless you connect Google Sheets, and then only the jobs you track go to your own Google Drive.
 
@@ -46,7 +46,7 @@ Jobs are saved to this browser profile as soon as you track them, and are still 
 
 ### Google Sheets
 
-**Settings → Connect Google Sheets** keeps a copy of your jobs in a spreadsheet in your own Google Drive, updated shortly after each change. Connect again after a reinstall to get your jobs back. Edit jobs in Job Track, not in the sheet: changes only flow one way.
+Once connected on the first-run page, every change is copied within seconds to a spreadsheet in your own Google Drive. There is nothing to press. Connecting after a reinstall brings your jobs back. Turn it on or off with **Sync to Google Sheets** in **Settings**. Edit jobs in Job Track, not in the sheet: changes only flow one way.
 
 This needs a Google client ID, which this repository does not include. [Set one up](docs/google-sheets.md).
 

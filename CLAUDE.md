@@ -68,7 +68,7 @@ LinkedIn and Indeed change the URL before the new job's content arrives. `detect
 - Chrome storage is the truth and the sheet a copy. It is read back only on connecting.
 - Each sync compares the sheet's ID, Key and Updated columns with the jobs and sends only the difference, so it can be repeated or interrupted safely. Rows it does not know are kept; `sheets.deleted` lists the ones to remove.
 - Calls to Google stay out of the serial queue, so a slow network never delays tracking a job.
-- The `sheets` alarm is the only trigger for a background sync. It repeats hourly until a sync succeeds.
+- Sync is automatic, a few seconds after a change (`syncSoon()`). The `sheets` alarm is the fallback and repeats hourly until a sync succeeds. Do not add sync buttons: the only one is **Sign in again**, when Google requires it.
 - Changing `COLUMNS` breaks sheets that already exist, because sync refuses headings it does not recognise. It would need a migration.
 - `test/google.js` imitates Google. Real sign-in is not covered by tests.
 
@@ -76,6 +76,7 @@ LinkedIn and Indeed change the URL before the new job's content arrives. `detect
 
 - Skills in `.claude/skills/` guide this work: `chrome-extensions` (extension APIs, store publishing), `baseline-ui` and `fixing-accessibility`. They are third-party copies, so do not edit them. `baseline-ui` assumes Tailwind and React; here, follow its design rules with plain CSS and native elements (`dialog`, `popover`, `select`) instead of adding those libraries.
 - Colours are Tailwind's zinc/emerald/amber/red values, as `light-dark()` variables in `src/ui/ui.css`. Emerald is the only accent. No animation or gradients.
+- Keep it simple: no boxed form fields. Short fields are `.props` rows, a choice out of a few is `.choices`, and anything rarely used is a `.link` button or inside `details`.
 - The card in `content.js` lives in a shadow root and cannot load `ui.css` or import `src/ui/common.js`, so it repeats the colours it needs and the four-step progress bar. Change both together. Build its DOM node by node: job sites may enforce Trusted Types, which rejects `innerHTML`.
 - The dashboard's open job is the URL hash (`dashboard.html#<job id>`), which is how the card and popup link to a job.
 

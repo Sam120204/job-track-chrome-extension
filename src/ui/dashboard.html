@@ -8,28 +8,26 @@
   <nav class="nav" aria-label="Job lists">
     <h1 class="brand"><img src="../../icons/48.png" alt="" width="24" height="24">Job Track</h1>
     <div id="filters" class="filters" role="group" aria-label="Show"></div>
-    <button class="quiet" popovertarget="settings">Settings<span id="syncFailed" class="due" hidden> · Sync failed</span></button>
+    <div class="foot">
+      <div id="synced" class="synced" hidden>
+        <a id="sheetLink" target="_blank" rel="noopener noreferrer">Open Google Sheet</a>
+        <p id="sheetsStatus" class="muted" role="status"></p>
+        <button id="signIn" hidden>Sign in again</button>
+      </div>
+      <button class="quiet" popovertarget="settings">Settings</button>
+    </div>
   </nav>
 
   <div id="settings" popover>
-    <label class="row"><input id="autoPopup" type="checkbox"> Pop up automatically on job pages</label>
-    <div class="actions">
-      <button id="csv">Export list as CSV</button>
-      <button id="backup">Back up everything</button>
-      <button id="restore">Restore a backup</button>
+    <label class="row"><input id="autoPopup" type="checkbox"> Pop up on job pages</label>
+    <label class="row"><input id="syncSheets" type="checkbox" aria-describedby="sheetsError"> Sync to Google Sheets</label>
+    <p id="sheetsError" class="error" role="alert"></p>
+    <div class="links">
+      <button id="csv" class="link">Export CSV</button>
+      <button id="backup" class="link">Back up</button>
+      <button id="restore" class="link">Restore</button>
+      <a href="https://github.com/Sam120204/job-track-chrome-extension/blob/main/docs/privacy.md" target="_blank" rel="noopener noreferrer">Privacy</a>
     </div>
-    <section aria-labelledby="sheetsTitle">
-      <h2 id="sheetsTitle">Google Sheets</h2>
-      <p id="sheetsStatus" class="muted" role="status"></p>
-      <p id="sheetsError" class="error" role="alert"></p>
-      <button id="connect">Connect Google Sheets</button>
-      <div id="connected" class="actions" hidden>
-        <a id="sheetLink" class="button" target="_blank" rel="noopener noreferrer">Open sheet</a>
-        <button id="syncNow">Sync now</button>
-        <button id="disconnect">Disconnect</button>
-      </div>
-    </section>
-    <p class="muted">Your jobs are stored in this browser and stay when you close it. Removing the extension deletes them. <a href="https://github.com/Sam120204/job-track-chrome-extension/blob/main/docs/privacy.md" target="_blank" rel="noopener noreferrer">Privacy policy</a></p>
     <input id="file" type="file" accept=".json,application/json" hidden>
   </div>
 
@@ -58,29 +56,31 @@
           <h2 id="title" tabindex="-1"></h2>
           <p id="summary" class="muted"></p>
         </div>
-        <a id="link" class="button" target="_blank" rel="noopener noreferrer">Open posting</a>
+        <a id="link" target="_blank" rel="noopener noreferrer">Open posting</a>
       </div>
+      <div id="status" class="choices" role="group" aria-label="Status"></div>
+      <ol id="history" class="history dates" aria-label="Status history"></ol>
       <form id="form">
-        <div class="group">
-          <label class="field third"><span>Status</span><select name="status"></select></label>
-          <label class="field third"><span>Applied on</span><input name="appliedAt" type="date"></label>
-          <label class="field third"><span>Follow up on</span><input name="followUpAt" type="date"></label>
-          <ol id="history" class="history dates" aria-label="Status history"></ol>
-          <label class="field"><span>Notes</span><textarea name="notes" placeholder="Interview prep, questions to ask, who you spoke to"></textarea></label>
-          <label class="field half"><span>Contact</span><input name="contact" placeholder="Recruiter name or email"></label>
-          <label class="field half"><span>Resume version</span><input name="resume" placeholder="Which resume you sent"></label>
+        <div class="props">
+          <label><span>Applied on</span><input name="appliedAt" type="date"></label>
+          <label><span>Follow up on</span><input name="followUpAt" type="date"></label>
+          <label><span>Contact</span><input name="contact" placeholder="Recruiter name or email"></label>
+          <label><span>Resume</span><input name="resume" placeholder="Which version you sent"></label>
         </div>
-        <div class="group">
-          <h3>Posting</h3>
-          <label class="field half"><span>Job title</span><input name="title"></label>
-          <label class="field half"><span>Company</span><input name="company"></label>
-          <label class="field third"><span>Location</span><input name="location"></label>
-          <label class="field third"><span>Salary</span><input name="salary"></label>
-          <label class="field third"><span>Employment type</span><input name="employmentType"></label>
-          <label class="field"><span>Job description</span><textarea name="description"></textarea></label>
-        </div>
+        <label class="text"><span>Notes</span><textarea name="notes" placeholder="Interview prep, questions to ask, who you spoke to"></textarea></label>
+        <label class="text"><span>Job description</span><textarea name="description" class="plain" placeholder="Paste the description here"></textarea></label>
+        <details>
+          <summary>Correct job details</summary>
+          <div class="props">
+            <label><span>Job title</span><input name="title"></label>
+            <label><span>Company</span><input name="company"></label>
+            <label><span>Location</span><input name="location"></label>
+            <label><span>Salary</span><input name="salary"></label>
+            <label><span>Type</span><input name="employmentType"></label>
+          </div>
+        </details>
       </form>
-      <div class="end"><button id="delete" class="danger">Delete job</button></div>
+      <div class="end"><button id="delete" class="link danger">Delete job</button></div>
     </article>
   </main>
 

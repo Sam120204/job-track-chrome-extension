@@ -1,5 +1,5 @@
 import { STATUSES, isFollowUpDue, localDay, matches, safeUrl, toCsv } from '../lib/jobs.js';
-import { el, jobRow, label, monogram, showDay } from './common.js';
+import { askGoogle, el, jobRow, label, monogram, showDay } from './common.js';
 
 const $ = (id) => document.getElementById(id);
 const form = $('form');
@@ -90,10 +90,12 @@ function renderList() {
 function fill(job) {
   $('monogram').replaceChildren(monogram(job));
   $('title').textContent = job.title || 'Untitled';
-  $('summary').textContent = [job.company, job.location, job.salary].filter(Boolean).join(' · ');
+  $('summary').textContent = [job.company, job.location, job.salary, job.employmentType].filter(Boolean).join(' · ');
   $('link').hidden = !safeUrl(job.url);
   $('link').href = safeUrl(job.url) || '#';
+  for (const button of $('status').children) button.ariaPressed = String(button.value === job.status);
   for (const field of form.elements) if (field !== document.activeElement) field.value = job[field.name];
+  for (const field of form.querySelectorAll('[type="date"]')) field.classList.toggle('blank', !field.value);
   $('history').replaceChildren(...job.history.map((h) => el('li', '', `${label(h.status)} ${showDay(localDay(new Date(h.at)))}`)));
 }
 
@@ -118,8 +120,8 @@ function openFromHash() {
   }
 }
 
-async function saveField(id, field) {
-  const { job } = await send({ type: 'update', id, patch: { [field.name]: field.value } });
+async function saveField(id, { name, value }) {
+  const { job } = await send({ type: 'update', id, patch: { [name]: value } });
   if (job && job.id === openId) fill(job);
 }
 form.onsubmit = (e) => e.preventDefault();
@@ -181,48 +183,38 @@ let sheets = null;
 let working = ''; // what is being done, while Google is being asked
 
 function renderSheets(error = '') {
-  const idle = sheets
-    ? (sheets.syncedAt ? `Last synced ${new Date(sheets.syncedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}` : 'Not synced yet')
-    : 'Keep a copy of your jobs in a spreadsheet in your own Google Drive.';
-  $('sheetsStatus').textContent = working || idle;
-  $('sheetsError').textContent = working ? '' : error || sheets?.error || '';
-  $('syncFailed').hidden = !sheets?.error;
-  $('connect').hidden = Boolean(sheets);
-  $('connected').hidden = !sheets;
+  const time = sheets?.syncedAt && new Date(sheets.syncedAt).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  $('synced').hidden = !sheets;
   $('sheetLink').href = safeUrl(sheets?.url) || '#';
-  for (const id of ['connect', 'syncNow', 'disconnect']) $(id).disabled = Boolean(working);
+  $('sheetsStatus').className = sheets?.error && !working ? 'due' : 'muted';
+  $('sheetsStatus').textContent = working || sheets?.error || (time ? `Synced ${time}` : 'Syncing…');
+  $('signIn').hidden = !sheets?.signIn || Boolean(working);
+  $('sheetsError').textContent = working || error;
+  $('sheetsError').className = working ? 'muted' : 'error';
+  $('syncSheets').checked = Boolean(sheets) || Boolean(working);
+  $('syncSheets').disabled = Boolean(working);
 }
 
-async function askGoogle(type, message) {
+async function connect(type) {
   let error = '';
-  working = message;
+  working = 'Connecting…';
   renderSheets();
   try {
-    if (chrome.runtime.getManifest().oauth2.client_id.startsWith('YOUR_')) {
-      throw new Error('This copy of Job Track has no Google client ID yet. See docs/google-sheets.md.');
-    }
-    // Asked here, not in the service worker, because it can open a sign-in window.
-    await chrome.identity.getAuthToken({ interactive: true });
-    const result = await chrome.runtime.sendMessage({ type });
-    error = result.error || '';
-    if (result.count) notify(`Added ${result.count} ${result.count === 1 ? 'job' : 'jobs'} from the sheet`);
+    const { count } = await askGoogle(type);
+    if (count) notify(`Added ${count} ${count === 1 ? 'job' : 'jobs'} from the sheet`);
   } catch (e) {
     error = e.message;
   }
   working = '';
   await load();
-  renderSheets(error);
+  renderSheets(sheets ? '' : error); // once connected, the sidebar shows errors
 }
-$('connect').onclick = async () => {
-  await askGoogle('sheetsConnect', 'Connecting…');
-  if (sheets) $('syncNow').focus(); // Connect has gone
-};
-$('syncNow').onclick = () => askGoogle('sheetsSync', 'Syncing…');
-$('disconnect').onclick = async () => {
+$('syncSheets').onchange = async () => {
+  if ($('syncSheets').checked) return connect('sheetsConnect');
   await send({ type: 'sheetsDisconnect' });
   await load();
-  $('connect').focus();
 };
+$('signIn').onclick = () => connect('sheetsSync');
 
 // --- Start ------------------------------------------------------------------
 
@@ -236,7 +228,12 @@ async function load() {
   renderJob();
 }
 
-form.elements.status.append(...STATUSES.map((s) => new Option(label(s), s)));
+$('status').append(...STATUSES.map((status) => {
+  const button = el('button', '', label(status));
+  button.value = status;
+  button.onclick = () => saveField(openId, { name: 'status', value: status });
+  return button;
+}));
 $('search').oninput = renderList;
 $('sort').onchange = renderList;
 window.onhashchange = openFromHash;
