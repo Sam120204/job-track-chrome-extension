@@ -1,4 +1,4 @@
-// Runs on every https page: finds the job, shows the card, notices submissions.
+// Runs on every https page, once the user has agreed to it on welcome.html: finds the job, shows the card, notices submissions.
 (() => {
   const { identify, extract, countConfirmations, isConfirmationUrl, isSubmitButton, isJobUrl } = globalThis.JobExtract;
   const TICK = 1000;
@@ -15,6 +15,7 @@
   let staleDescription = ''; // the job shown before an in-page navigation
   let intent = null; // { at, job, key, baseline }: a submit click awaiting confirmation
   let busy = false;
+  let timer = null; // set once running
 
   // --- Card -----------------------------------------------------------------
 
@@ -257,7 +258,7 @@
   // Capture phase, because sites may stop propagation. Record only that a submit
   // was tried: validation can still fail, so the page has to confirm it.
   document.addEventListener('click', (e) => {
-    if (!e.isTrusted || !chrome.runtime?.id) return;
+    if (!timer || !e.isTrusted || !chrome.runtime?.id) return;
     const button = e.composedPath().find((n) => n instanceof Element && n.matches('button, input[type=submit], [role=button], a'));
     if (!button || !isSubmitButton(button)) return;
     intent = {
@@ -282,9 +283,21 @@
     }
   }
 
-  const timer = setInterval(tick, TICK);
-  busy = true;
-  (async () => {
+  async function start() {
+    if (timer) return;
+    timer = setInterval(tick, TICK);
+    busy = true;
+    try {
+      await resume();
+    } catch (e) {
+      console.debug('[Job Track]', e);
+    }
+    busy = false;
+    tick();
+  }
+
+  // Pick up a submission that began on the previous page.
+  async function resume() {
     if (isConfirmationUrl(href)) {
       await reportSubmission(null, page.specific ? page.key : null);
       return;
@@ -294,8 +307,19 @@
       const sameJob = !page.specific || !carried.job || carried.job.key === page.key;
       if (sameJob) intent = { at: carried.at, job: carried.job, key: carried.job?.key || null, baseline: 0 };
     }
-  })().catch((e) => console.debug('[Job Track]', e)).finally(() => {
-    busy = false;
-    tick();
-  });
+  }
+
+  // Read nothing until the user has agreed. Tabs already open start as soon as they do.
+  const onConsent = ({ consent }) => {
+    if (!consent?.newValue) return;
+    chrome.storage.local.onChanged.removeListener(onConsent);
+    start();
+  };
+  chrome.storage.local.onChanged.addListener(onConsent);
+  (async () => {
+    if ((await chrome.storage.local.get('consent')).consent) {
+      chrome.storage.local.onChanged.removeListener(onConsent);
+      start();
+    }
+  })();
 })();

@@ -80,7 +80,8 @@ $('form').onsubmit = async (e) => {
 $('search').oninput = renderList;
 chrome.storage.local.onChanged.addListener(load);
 load();
-try {
+
+async function showPage() {
   const page = await readPage();
   draft = page.job;
   if (!draft) throw new Error('nothing to read');
@@ -99,6 +100,20 @@ try {
       fields.title.focus();
     };
   }
-} catch {
-  $('message').textContent = 'Open a job posting, then click the Job Track icon to track it.';
+}
+
+if ((await chrome.storage.local.get('consent')).consent) {
+  try {
+    await showPage();
+  } catch {
+    $('message').textContent = 'Open a job posting, then click the Job Track icon to track it.';
+  }
+} else {
+  $('message').textContent = 'Job Track is off until you agree to how it reads pages.';
+  $('anyway').textContent = 'Turn on Job Track';
+  $('anyway').hidden = false;
+  $('anyway').onclick = async () => {
+    await chrome.tabs.create({ url: chrome.runtime.getURL('src/ui/welcome.html') });
+    window.close();
+  };
 }

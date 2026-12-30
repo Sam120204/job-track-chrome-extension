@@ -265,6 +265,10 @@ chrome.runtime.onStartup.addListener(async () => {
   refreshBadge();
   if (await getSheets()) await syncSoon(); // Chrome may have closed before the last sync
 });
+chrome.runtime.onInstalled.addListener(async () => {
+  const { consent } = await chrome.storage.local.get('consent');
+  if (!consent) await chrome.tabs.create({ url: chrome.runtime.getURL('src/ui/welcome.html') });
+});
 chrome.runtime.onInstalled.addListener(() => serialize(async () => {
   const jobs = await getJobs();
   const changed = Object.values(jobs).map(rekey).filter((job) => job.key !== jobs[job.id].key);

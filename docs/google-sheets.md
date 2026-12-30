@@ -24,9 +24,9 @@ While the project is in **Testing**, Google signs test users out after seven day
 
 The store gives the extension a new ID, so it needs its own client:
 
-1. Upload the ZIP as a draft and copy the item ID the store assigns.
+1. Run `npm run package`, upload the ZIP as a draft and copy the item ID the store assigns.
 2. Create a second **Chrome Extension** client with that ID, in the same Google Cloud project. The same project matters: it lets the store version find a sheet that your own copy made.
-3. Put that client ID in `manifest.json`, raise `version`, and upload again.
+3. Put that client ID in `manifest.json`, raise `version`, commit, package and upload again.
 4. Under **Audience**, publish the app so it is no longer limited to test users. Check there whether Google asks for verification.
 
 Do not add a `key` to `manifest.json` to make the IDs match. It would change the ID of copies already installed and leave them with an empty tracker.

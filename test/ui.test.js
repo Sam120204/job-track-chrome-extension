@@ -158,3 +158,21 @@ test('Google Sheets: connect, sync, survive a failure, and restore', async (t) =
   await page.getByText('Added 1 job from the sheet').waitFor();
   assert.deepEqual((await ext.stored()).map((j) => j.title), ['Second']);
 });
+
+test('nothing is read until the user agrees on the welcome page', async (t) => {
+  const { context, worker, ui } = await launch(pages, { consent: false });
+  t.after(() => context.close());
+  const welcome = context.pages().find((p) => p.url() === ui('welcome.html')) || await context.waitForEvent('page', (p) => p.url() === ui('welcome.html'));
+  const site = await context.newPage();
+  await site.goto('https://boards.greenhouse.io/acme/jobs/7');
+  const popup = await context.newPage();
+  await popup.goto(ui('popup.html'));
+  await popup.getByRole('button', { name: 'Turn on Job Track' }).waitFor();
+  await site.waitForTimeout(3000);
+  assert.equal(await site.locator('#job-track-card').count(), 0);
+  assert.deepEqual(await worker.evaluate(() => chrome.storage.session.get()), {});
+
+  await welcome.getByRole('button', { name: 'Agree and turn on' }).click();
+  await welcome.getByText('Job Track is on').waitFor();
+  await cardText(site, 'Track this job?'); // without a reload
+});

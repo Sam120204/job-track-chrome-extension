@@ -107,6 +107,13 @@ textarea { display: block; resize: vertical; field-sizing: content; min-height: 
 .popup .job { padding-block: 8px; }
 .popup #none:not(:empty) { padding: 8px 16px 16px; }
 
+/* First run */
+.welcome main { max-width: 600px; margin: 0 auto; padding: 64px 24px; }
+.welcome h2 { margin: 32px 0 8px; }
+.welcome h2:focus { outline: none; }
+.welcome ul { display: grid; gap: 12px; margin: 16px 0 24px; padding-left: 20px; list-style: disc; }
+.welcome .row { margin: 16px 0; }
+
 /* Tracker: lists, jobs, and beside them the job that is open. */
 .tracker { display: grid; grid-template: minmax(0, 1fr) / 208px minmax(0, 1fr); height: 100dvh; }
 .tracker.showing { grid-template-columns: 208px minmax(300px, 380px) minmax(0, 1fr); }

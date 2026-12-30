@@ -6,7 +6,9 @@ import { fileURLToPath } from 'node:url';
 const { chromium } = createRequire(import.meta.url)('playwright');
 export const root = fileURLToPath(new URL('..', import.meta.url));
 
-export async function launch(pages, { profile = '', ...options } = {}) {
+const giveConsent = () => chrome.storage.local.set({ consent: '2026-01-01T00:00:00Z' });
+
+export async function launch(pages, { profile = '', consent = true, ...options } = {}) {
   const context = await chromium.launchPersistentContext(profile, {
     channel: 'chromium', args: [`--disable-extensions-except=${root}`, `--load-extension=${root}`], ...options,
   });
@@ -19,6 +21,7 @@ export async function launch(pages, { profile = '', ...options } = {}) {
     return route.fulfill({ status: body ? 200 : 404, headers, body: body || '' });
   });
   const worker = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker');
+  if (consent) await worker.evaluate(giveConsent);
   return { context, worker, ui: (path) => new URL(`ui/${path}`, worker.url()).href };
 }
 
@@ -39,6 +42,9 @@ export function useExtension(pages) {
   };
   before(async () => { Object.assign(env, await launch(pages)); });
   after(() => env.context?.close());
-  beforeEach(() => env.worker.evaluate(async () => { await chrome.storage.local.clear(); await chrome.storage.session.clear(); }));
+  beforeEach(async () => {
+    await env.worker.evaluate(async () => { await chrome.storage.local.clear(); await chrome.storage.session.clear(); });
+    await env.worker.evaluate(giveConsent);
+  });
   return env;
 }

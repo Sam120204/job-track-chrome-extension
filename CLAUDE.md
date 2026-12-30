@@ -11,7 +11,8 @@ npm test                 # everything
 npm run test:unit        # pure logic and Sheets sync, fast
 npm run test:e2e         # real extension in Chromium against fixture pages (e2e.test.js: job sites, ui.test.js: popup and tracker)
 node --test --test-name-pattern="LinkedIn" test/e2e.test.js   # tests matching a name
-npm run screenshots      # redraw docs/screenshots for the README; run after UI changes
+npm run screenshots      # redraw docs/screenshots (README) and docs/store (Chrome Web Store); run after UI changes
+npm run package          # ZIP the last commit for the Chrome Web Store
 ```
 
 The e2e tests need `playwright` with its Chromium. It is preinstalled in Claude Code cloud sessions and deliberately not in `package.json`; elsewhere run `npm install --no-save playwright && npx playwright install chromium`.
@@ -35,6 +36,10 @@ Changing how a site is keyed orphans jobs stored under the old key. `rekey()` in
 ### Recognising a job page
 
 The content script runs on every https page, so `extract()` must stay cheap and return null on anything that is not one job. In order: JSON-LD, `SELECTORS`, then `looksLikeJob()` (a title, one to three Apply buttons or a resume form, and typical posting phrases). Hosts that companies embed in iframes are in the manifest's `all_frames` group; `seen` shows one card when a page and its iframe both find the job.
+
+### Consent
+
+Chrome Web Store policy requires disclosure and consent inside the extension before any page is read. `welcome.html` asks, `consent` in local storage records it, and `content.js` and the popup do nothing without it. If the extension starts to read, keep or send anything new, update together: the welcome page, `docs/privacy.md` and `CHROMEWEBSTORE.md` (which also justifies every manifest permission), and ask existing users again.
 
 ### Persistence
 

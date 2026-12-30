@@ -16,6 +16,7 @@ A Chrome extension that spots job postings on any site and keeps a record of wha
 
 1. Open `chrome://extensions` and turn on **Developer mode**.
 2. Choose **Load unpacked** and select this folder. There is nothing to build.
+3. On the page that opens, read what Job Track does with the pages you visit, and choose **Agree and turn on**. It reads nothing before that.
 
 Chrome will say the extension can read data on all websites. It needs that to recognise jobs on company career sites. Nothing leaves your browser unless you connect Google Sheets, and then only the jobs you track go to your own Google Drive.
 
@@ -34,6 +35,8 @@ Any `https` page that describes one job, either through the structured data that
 These have dedicated support, so a job is recognised across its posting, form and confirmation pages: LinkedIn, Indeed, Glassdoor, Dice, Wellfound, Handshake, Greenhouse, Lever, Ashby, Workday, SmartRecruiters, Workable, iCIMS, BambooHR, Jobvite, Teamtailor, Recruitee, Personio, Breezy, Rippling, Pinpoint and Oracle.
 
 ## Your data
+
+See the [privacy policy](docs/privacy.md) for exactly what is read and kept.
 
 Jobs are saved to this browser profile as soon as you track them, and are still there after you close Chrome or restart the computer. To keep them:
 
