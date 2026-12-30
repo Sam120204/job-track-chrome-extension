@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fakeGoogle } from './google.js';
 import { cardText, launch, ld, readJobs, root, useExtension } from './harness.js';
 
 const pages = {
@@ -117,4 +118,43 @@ test('popup lists every job and searches them', async (t) => {
   assert.equal(await page.locator('#rows li').count(), 30);
   await page.getByLabel('Search your jobs').fill('role 17');
   assert.equal(await page.locator('#rows li').count(), 1);
+});
+
+test('Google Sheets: connect, sync, survive a failure, and restore', async (t) => {
+  await ext.worker.evaluate(fakeGoogle);
+  await ext.worker.evaluate((jobs) => chrome.storage.local.set({ jobs }), { a: make('a', 'First', 'applied'), b: make('b', 'Second', 'saved') });
+  const titles = () => ext.worker.evaluate(() => google.grid.slice(1).map((row) => row[0]));
+  const page = await ext.context.newPage();
+  t.after(() => page.close());
+  await page.addInitScript(() => {
+    chrome.runtime.getManifest = () => ({ oauth2: { client_id: 'test' } });
+    chrome.identity.getAuthToken = async () => ({ token: 'token' });
+  });
+  await page.goto(ext.ui('dashboard.html'));
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Connect Google Sheets' }).click();
+  await page.getByText('Last synced').waitFor();
+  assert.deepEqual(await titles(), ['First', 'Second']);
+
+  // A change schedules a sync, and a deletion is remembered while Google is failing.
+  await ext.worker.evaluate(() => { google.fail = 500; });
+  await page.evaluate(() => chrome.runtime.sendMessage({ type: 'remove', id: 'a' }));
+  await page.waitForFunction(() => chrome.alarms.get('sheets'));
+  await page.getByRole('button', { name: 'Sync now' }).click();
+  await page.getByText('Google said: Something broke').waitFor();
+  assert.ok(await page.locator('#syncFailed').isVisible());
+  assert.ok(await page.evaluate(() => chrome.alarms.get('sheets')), 'it will try again');
+  await ext.worker.evaluate(() => { google.fail = null; });
+  await page.getByRole('button', { name: 'Sync now' }).click();
+  await page.locator('#syncFailed').waitFor({ state: 'hidden' });
+  assert.deepEqual(await titles(), ['Second']);
+  assert.equal(await page.evaluate(() => chrome.alarms.get('sheets')), undefined);
+
+  // As after a reinstall: an empty tracker gets its jobs back.
+  await page.getByRole('button', { name: 'Disconnect' }).click();
+  await page.getByRole('button', { name: 'Connect Google Sheets' }).waitFor();
+  await ext.worker.evaluate(() => chrome.storage.local.clear());
+  await page.getByRole('button', { name: 'Connect Google Sheets' }).click();
+  await page.getByText('Added 1 job from the sheet').waitFor();
+  assert.deepEqual((await ext.stored()).map((j) => j.title), ['Second']);
 });

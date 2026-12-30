@@ -34,6 +34,7 @@ button.primary { background: var(--primary); border-color: var(--primary); color
 button.primary:hover { background: #065f46; }
 button.quiet { background: none; border-color: transparent; }
 button.quiet:hover { background: var(--hover); }
+button:disabled { opacity: .6; cursor: default; }
 button.danger { color: var(--danger); }
 input, select, textarea { width: 100%; min-height: 36px; padding: 7px 10px; background: var(--panel); border: 1px solid var(--field); }
 input[type="checkbox"] { width: 16px; min-height: 16px; height: 16px; margin: 2px 0; accent-color: var(--primary); }
@@ -147,10 +148,14 @@ textarea { display: block; resize: vertical; field-sizing: content; min-height: 
 .detail textarea[name="description"] { line-height: 22px; }
 .detail .end { margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--line); }
 
-#settings { position: fixed; inset: auto auto 60px 12px; width: 300px; padding: 16px; color: var(--text); background: var(--panel);
+#settings { position: fixed; max-height: calc(100dvh - 76px); overflow-y: auto; inset: auto auto 60px 12px; width: 300px; padding: 16px; color: var(--text); background: var(--panel);
   border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 10px 15px -3px rgb(0 0 0 / .1), 0 4px 6px -4px rgb(0 0 0 / .1); }
 #settings > * + * { margin-top: 12px; }
 #settings label { align-items: start; }
+#settings h2 { font-size: 14px; line-height: 20px; }
+#settings section { display: grid; gap: 8px; padding-block: 12px; border-block: 1px solid var(--line); }
+#settings section p:empty { display: none; }
+#settings .button { text-align: center; }
 #settings .actions { display: grid; gap: 8px; }
 dialog { width: min(400px, calc(100vw - 32px)); padding: 24px; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
 dialog::backdrop { background: rgb(0 0 0 / .5); }

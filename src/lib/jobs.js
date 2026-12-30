@@ -95,9 +95,8 @@ export function toCsv(jobs) {
     .map((row) => row.map(cell).join(',')).join('\r\n');
 }
 
-// Validate a JSON backup. Throws when it is not one of ours.
-export function parseBackup(text) {
-  const data = JSON.parse(text);
+// Validate the contents of a backup. Throws when it is not one of ours.
+export function parseBackup(data) {
   if (!Array.isArray(data?.jobs)) throw new Error('Not a Job Track backup');
   const str = (v) => (typeof v === 'string' ? v : '');
   return data.jobs.filter((j) => j && str(j.key) && str(j.title)).map((j) => ({

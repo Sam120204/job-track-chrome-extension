@@ -1,6 +1,7 @@
 // The only writer of job data. Every page talks to it through messages.
 import './lib/extract.js';
 import { edit, isFollowUpDue, mergeDrafts, parseBackup, record, sameCompany } from './lib/jobs.js';
+import { openSheet, readSheet, writeSheet } from './lib/sheets.js';
 
 const INTENT_TTL = 5 * 60 * 1000;
 
@@ -35,6 +36,29 @@ async function track(draft, status) {
 function rekey(job) {
   if (!job.key.startsWith('url:') || !job.url) return job;
   return { ...job, key: globalThis.JobExtract.identify(job.url).key };
+}
+
+// Merge by key: whichever copy was updated last wins.
+async function merge(incoming) {
+  const jobs = await getJobs();
+  let count = 0;
+  for (const job of incoming.map(rekey)) {
+    const existing = byKey(jobs, job.key);
+    if (existing && existing.updatedAt >= job.updatedAt) continue;
+    if (existing) job.id = existing.id;
+    else if (jobs[job.id]) job.id = crypto.randomUUID();
+    jobs[job.id] = job;
+    count++;
+  }
+  if (count) await setJobs(jobs);
+  return { count };
+}
+
+// The sheet keeps rows it does not know, so it has to be told what was deleted.
+async function drop(id) {
+  const { [id]: _, ...jobs } = await getJobs();
+  const sheets = await getSheets();
+  await chrome.storage.local.set({ jobs, ...(sheets && { sheets: { ...sheets, deleted: [...sheets.deleted, id] } }) });
 }
 
 const handlers = {
@@ -104,8 +128,8 @@ const handlers = {
 
   // Put a job back to how it was before `track` or `submitted`.
   async undo({ id, previous }) {
-    const { [id]: _, ...jobs } = await getJobs();
-    await setJobs(previous ? { ...jobs, [id]: previous } : jobs);
+    if (previous) await setJobs({ ...await getJobs(), [id]: previous });
+    else await drop(id);
   },
 
   async update({ id, patch }) {
@@ -117,24 +141,11 @@ const handlers = {
   },
 
   async remove({ id }) {
-    const { [id]: _, ...jobs } = await getJobs();
-    await setJobs(jobs);
+    await drop(id);
   },
 
-  // Merge by key: whichever copy was updated last wins.
   async import({ text }) {
-    const jobs = await getJobs();
-    let count = 0;
-    for (const job of parseBackup(text).map(rekey)) {
-      const existing = byKey(jobs, job.key);
-      if (existing && existing.updatedAt >= job.updatedAt) continue;
-      if (existing) job.id = existing.id;
-      else if (jobs[job.id]) job.id = crypto.randomUUID();
-      jobs[job.id] = job;
-      count++;
-    }
-    await setJobs(jobs);
-    return { count };
+    return merge(parseBackup(JSON.parse(text)));
   },
 
   async openDashboard({ id }) {
@@ -143,7 +154,75 @@ const handlers = {
   },
 };
 
+// --- Google Sheets ----------------------------------------------------------
+
+// While connected, `sheets` in storage is { id, url, syncedAt, error, deleted: [job id] }.
+const getSheets = async () => (await chrome.storage.local.get('sheets')).sheets;
+const patchSheets = (id, change) => serialize(async () => {
+  const sheets = await getSheets();
+  if (sheets?.id === id) await chrome.storage.local.set({ sheets: { ...sheets, ...change(sheets) } });
+});
+
+// The first try is half a minute after the last change. It repeats hourly until one succeeds.
+const syncSoon = () => chrome.alarms.create('sheets', { delayInMinutes: 0.5, periodInMinutes: 60 });
+let changes = 0; // compared only within one sync, which keeps the worker alive
+
+let syncing = null;
+function sync() {
+  syncing ||= syncOnce().finally(() => { syncing = null; });
+  return syncing;
+}
+async function syncOnce() {
+  const before = changes;
+  const sheets = await getSheets();
+  if (!sheets) return chrome.alarms.clear('sheets');
+  try {
+    await writeSheet(sheets.id, Object.values(await getJobs()), sheets.deleted);
+    await patchSheets(sheets.id, (now) => ({
+      syncedAt: new Date().toISOString(), error: '', deleted: now.deleted.filter((id) => !sheets.deleted.includes(id)),
+    }));
+    if (changes === before) await chrome.alarms.clear('sheets');
+  } catch (e) {
+    await patchSheets(sheets.id, () => ({ error: e.message }));
+    throw e;
+  }
+}
+
+// Google can take a while, so these stay out of the queue: tracking a job never waits
+// for them. The tracker page has already asked the user to sign in.
+const sheetHandlers = {
+  async sheetsConnect() {
+    const file = await openSheet();
+    // A sheet from before a reinstall, or from another computer, brings its jobs back.
+    const jobs = parseBackup({ jobs: await readSheet(file.id) });
+    const { count } = await serialize(async () => {
+      await chrome.storage.local.set({ sheets: { ...file, syncedAt: '', error: '', deleted: [] } });
+      return merge(jobs);
+    });
+    await sync();
+    return { count };
+  },
+  async sheetsSync() {
+    await sync();
+  },
+  async sheetsDisconnect() {
+    await serialize(() => chrome.storage.local.remove('sheets'));
+    await chrome.alarms.clear('sheets');
+    await chrome.identity.clearAllCachedAuthTokens();
+  },
+};
+
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  if (Object.hasOwn(sheetHandlers, msg?.type) && sender.url?.startsWith(chrome.runtime.getURL(''))) {
+    (async () => {
+      try {
+        reply(await sheetHandlers[msg.type]() || {});
+      } catch (e) {
+        reply({ error: e.message });
+      }
+    })();
+    return true;
+  }
   if (!Object.hasOwn(handlers, msg?.type)) return;
   (async () => {
     try {
@@ -170,11 +249,22 @@ async function refreshBadge() {
   await chrome.action.setBadgeBackgroundColor({ color: '#c2410c' });
   await chrome.action.setBadgeText({ text: due ? String(due) : '' });
 }
-chrome.storage.local.onChanged.addListener(refreshBadge);
-chrome.alarms.onAlarm.addListener(refreshBadge);
+chrome.storage.local.onChanged.addListener(async ({ jobs }) => {
+  if (!jobs) return;
+  changes++;
+  refreshBadge();
+  if (await getSheets()) await syncSoon();
+});
+chrome.alarms.onAlarm.addListener(({ name }) => {
+  if (name === 'sheets') sync().catch(() => {}); // the tracker shows the stored error
+  else refreshBadge();
+});
 chrome.alarms.create('badge', { periodInMinutes: 60 });
 // Reopening Chrome must wake the worker, or the badge stays blank until a job page loads.
-chrome.runtime.onStartup.addListener(refreshBadge);
+chrome.runtime.onStartup.addListener(async () => {
+  refreshBadge();
+  if (await getSheets()) await syncSoon(); // Chrome may have closed before the last sync
+});
 chrome.runtime.onInstalled.addListener(() => serialize(async () => {
   const jobs = await getJobs();
   const changed = Object.values(jobs).map(rekey).filter((job) => job.key !== jobs[job.id].key);

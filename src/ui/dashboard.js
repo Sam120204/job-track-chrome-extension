@@ -175,12 +175,63 @@ $('file').onchange = async () => {
 };
 $('autoPopup').onchange = () => chrome.storage.local.set({ settings: { autoPopup: $('autoPopup').checked } });
 
+// --- Google Sheets ----------------------------------------------------------
+
+let sheets = null;
+let working = ''; // what is being done, while Google is being asked
+
+function renderSheets(error = '') {
+  const idle = sheets
+    ? (sheets.syncedAt ? `Last synced ${new Date(sheets.syncedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}` : 'Not synced yet')
+    : 'Keep a copy of your jobs in a spreadsheet in your own Google Drive.';
+  $('sheetsStatus').textContent = working || idle;
+  $('sheetsError').textContent = working ? '' : error || sheets?.error || '';
+  $('syncFailed').hidden = !sheets?.error;
+  $('connect').hidden = Boolean(sheets);
+  $('connected').hidden = !sheets;
+  $('sheetLink').href = safeUrl(sheets?.url) || '#';
+  for (const id of ['connect', 'syncNow', 'disconnect']) $(id).disabled = Boolean(working);
+}
+
+async function askGoogle(type, message) {
+  let error = '';
+  working = message;
+  renderSheets();
+  try {
+    if (chrome.runtime.getManifest().oauth2.client_id.startsWith('YOUR_')) {
+      throw new Error('This copy of Job Track has no Google client ID yet. See docs/google-sheets.md.');
+    }
+    // Asked here, not in the service worker, because it can open a sign-in window.
+    await chrome.identity.getAuthToken({ interactive: true });
+    const result = await chrome.runtime.sendMessage({ type });
+    error = result.error || '';
+    if (result.count) notify(`Added ${result.count} ${result.count === 1 ? 'job' : 'jobs'} from the sheet`);
+  } catch (e) {
+    error = e.message;
+  }
+  working = '';
+  await load();
+  renderSheets(error);
+}
+$('connect').onclick = async () => {
+  await askGoogle('sheetsConnect', 'Connecting…');
+  if (sheets) $('syncNow').focus(); // Connect has gone
+};
+$('syncNow').onclick = () => askGoogle('sheetsSync', 'Syncing…');
+$('disconnect').onclick = async () => {
+  await send({ type: 'sheetsDisconnect' });
+  await load();
+  $('connect').focus();
+};
+
 // --- Start ------------------------------------------------------------------
 
 async function load() {
-  const data = await chrome.storage.local.get({ jobs: {}, settings: { autoPopup: true } });
+  const data = await chrome.storage.local.get({ jobs: {}, settings: { autoPopup: true }, sheets: null });
   jobs = Object.values(data.jobs);
   $('autoPopup').checked = data.settings.autoPopup;
+  sheets = data.sheets || null;
+  renderSheets();
   renderList();
   renderJob();
 }

@@ -8,7 +8,7 @@ Job Track is a Manifest V3 Chrome extension that pops up on job pages and record
 
 ```bash
 npm test                 # everything
-npm run test:unit        # pure logic, fast
+npm run test:unit        # pure logic and Sheets sync, fast
 npm run test:e2e         # real extension in Chromium against fixture pages (e2e.test.js: job sites, ui.test.js: popup and tracker)
 node --test --test-name-pattern="LinkedIn" test/e2e.test.js   # tests matching a name
 npm run screenshots      # redraw docs/screenshots for the README; run after UI changes
@@ -55,6 +55,17 @@ LinkedIn and Indeed change the URL before the new job's content arrives. `detect
 - `record()` only fills blanks and moves `saved` → `applied`; it must never overwrite user edits or later statuses.
 - `appliedAt` and `followUpAt` are local calendar days (`YYYY-MM-DD`); `savedAt`, `updatedAt` and `history[].at` are ISO timestamps.
 - Page and backup content is untrusted: render with `textContent`, pass links through `safeUrl()`, and keep the formula guard in `toCsv()`.
+
+### Google Sheets sync
+
+`src/lib/sheets.js` holds the format and the calls; `background.js` decides when to run them. Setup and user-facing behaviour are in `docs/google-sheets.md`.
+
+- Chrome storage is the truth and the sheet a copy. It is read back only on connecting.
+- Each sync compares the sheet's ID, Key and Updated columns with the jobs and sends only the difference, so it can be repeated or interrupted safely. Rows it does not know are kept; `sheets.deleted` lists the ones to remove.
+- Calls to Google stay out of the serial queue, so a slow network never delays tracking a job.
+- The `sheets` alarm is the only trigger for a background sync. It repeats hourly until a sync succeeds.
+- Changing `COLUMNS` breaks sheets that already exist, because sync refuses headings it does not recognise. It would need a migration.
+- `test/google.js` imitates Google. Real sign-in is not covered by tests.
 
 ### UI
 

@@ -1,11 +1,11 @@
 {
   "name": "job-track-chrome-extension",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test test/unit.test.js test/e2e.test.js test/ui.test.js",
-    "test:unit": "node --test test/unit.test.js",
+    "test": "node --test test/unit.test.js test/sheets.test.js test/e2e.test.js test/ui.test.js",
+    "test:unit": "node --test test/unit.test.js test/sheets.test.js",
     "test:e2e": "node --test test/e2e.test.js test/ui.test.js",
     "screenshots": "node test/screenshots.js"
   }

@@ -93,8 +93,8 @@ test('CSV escapes quotes and defuses formulas', () => {
 });
 
 test('backups are validated', () => {
-  assert.throws(() => jobs.parseBackup('{}'));
-  const [job] = jobs.parseBackup(JSON.stringify({ jobs: [{ key: 'k', title: 'T', url: 'javascript:alert(1)', status: 'nope' }, null] }));
+  assert.throws(() => jobs.parseBackup({}));
+  const [job] = jobs.parseBackup({ jobs: [{ key: 'k', title: 'T', url: 'javascript:alert(1)', status: 'nope' }, null] });
   assert.equal(job.url, '');
   assert.equal(job.status, 'saved');
 });

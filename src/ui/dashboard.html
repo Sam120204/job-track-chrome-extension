@@ -8,7 +8,7 @@
   <nav class="nav" aria-label="Job lists">
     <h1 class="brand"><img src="../../icons/48.png" alt="" width="24" height="24">Job Track</h1>
     <div id="filters" class="filters" role="group" aria-label="Show"></div>
-    <button id="settingsButton" class="quiet" popovertarget="settings">Settings</button>
+    <button class="quiet" popovertarget="settings">Settings<span id="syncFailed" class="due" hidden> · Sync failed</span></button>
   </nav>
 
   <div id="settings" popover>
@@ -18,6 +18,17 @@
       <button id="backup">Back up everything</button>
       <button id="restore">Restore a backup</button>
     </div>
+    <section aria-labelledby="sheetsTitle">
+      <h2 id="sheetsTitle">Google Sheets</h2>
+      <p id="sheetsStatus" class="muted" role="status"></p>
+      <p id="sheetsError" class="error" role="alert"></p>
+      <button id="connect">Connect Google Sheets</button>
+      <div id="connected" class="actions" hidden>
+        <a id="sheetLink" class="button" target="_blank" rel="noopener noreferrer">Open sheet</a>
+        <button id="syncNow">Sync now</button>
+        <button id="disconnect">Disconnect</button>
+      </div>
+    </section>
     <p class="muted">Your jobs are stored in this browser and stay when you close it. Removing the extension deletes them.</p>
     <input id="file" type="file" accept=".json,application/json" hidden>
   </div>
