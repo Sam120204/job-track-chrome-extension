@@ -1,10 +1,11 @@
-import { isFollowUpDue } from '../lib/jobs.js';
-import { el, showDay, stage } from './common.js';
+import { isFollowUpDue, matches } from '../lib/jobs.js';
+import { el, jobRow, monogram, showDay, stage } from './common.js';
 
 const $ = (id) => document.getElementById(id);
 const send = (msg) => chrome.runtime.sendMessage(msg);
 const fields = $('form').elements;
 let draft = null;
+let jobs = [];
 
 async function openTracker(id) {
   await send({ type: 'openDashboard', id });
@@ -12,38 +13,53 @@ async function openTracker(id) {
 }
 $('dashboard').onclick = () => openTracker();
 
-// Follow-ups that are due come first, because they are the ones to act on.
-async function renderList() {
-  const { jobs } = await chrome.storage.local.get({ jobs: {} });
-  const all = Object.values(jobs).sort((a, b) => b.savedAt.localeCompare(a.savedAt));
-  const due = all.filter((j) => isFollowUpDue(j));
-  $('recentTitle').hidden = !all.length;
-  $('recentTitle').textContent = due.length ? `${due.length} to follow up` : 'Recent';
-  $('recent').replaceChildren(...(due.length ? due : all).slice(0, 4).map((j) => {
-    const row = el('button', 'job',
-      el('strong', 'truncate', j.title), el('span', due.length ? 'dates due' : 'dates muted', showDay(due.length ? j.followUpAt : j.appliedAt)),
-      el('span', 'truncate muted', j.company), stage(j.status));
-    row.onclick = () => openTracker(j.id);
-    return el('li', '', row);
-  }));
+// Every job is here. Follow-ups that are due come first, as the ones to act on.
+function renderList() {
+  const due = jobs.filter((j) => isFollowUpDue(j)).length;
+  $('all').hidden = !jobs.length;
+  $('count').textContent = `${jobs.length} ${jobs.length === 1 ? 'job' : 'jobs'} tracked`;
+  $('due').textContent = due ? `${due} to follow up` : '';
+  const shown = jobs.filter((j) => matches(j, $('search').value))
+    .sort((a, b) => isFollowUpDue(b) - isFollowUpDue(a) || b.savedAt.localeCompare(a.savedAt));
+  $('rows').replaceChildren(...shown.map((j) => jobRow(j, () => openTracker(j.id))));
+  $('none').textContent = shown.length ? '' : 'No jobs match. Try another word.';
+}
+
+async function load() {
+  jobs = Object.values((await chrome.storage.local.get({ jobs: {} })).jobs);
+  renderList();
 }
 
 function showTracked(job, message) {
   $('message').textContent = message;
   const view = el('button', '', 'View in tracker');
   view.onclick = () => openTracker(job.id);
-  $('found').replaceChildren(el('h3', '', job.title), stage(job.status), view);
+  $('found').replaceChildren(monogram(job), el('div', '', el('h3', '', job.title), stage(job.status)), view);
   $('found').hidden = false;
   $('form').hidden = true;
 }
 
+function showForm(values, message) {
+  $('message').textContent = message;
+  $('anyway').hidden = true;
+  fields.title.value = values.title;
+  fields.company.value = values.company;
+  $('form').hidden = false;
+}
+
+// `sure` is false when the page does not read like a job, so its fields are guesses.
 async function readPage() {
   // activeTab lets this work on any site, not only those in the manifest.
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   const target = { tabId: tab.id };
   await chrome.scripting.executeScript({ target, files: ['src/lib/extract.js'] });
   const [{ result }] = await chrome.scripting.executeScript({
-    target, func: () => globalThis.JobExtract.extract({ lenient: true }),
+    target,
+    func: () => {
+      const { extract } = globalThis.JobExtract;
+      const job = extract();
+      return { job: job || extract({ lenient: true }), sure: Boolean(job) };
+    },
   });
   return result;
 }
@@ -59,21 +75,29 @@ $('form').onsubmit = async (e) => {
     return;
   }
   showTracked(result.job, result.job.status === 'saved' ? 'Saved for later' : `Tracked as ${result.job.status}`);
-  renderList();
 };
 
-renderList();
+$('search').oninput = renderList;
+chrome.storage.local.onChanged.addListener(load);
+load();
 try {
-  draft = await readPage();
+  const page = await readPage();
+  draft = page.job;
   if (!draft) throw new Error('nothing to read');
   const { job } = await send({ type: 'lookup', key: draft.key });
   if (job && job.status !== 'saved') {
     showTracked(job, job.appliedAt ? `You applied on ${showDay(job.appliedAt)}` : 'Already in your tracker');
+  } else if (job) {
+    showForm(job, 'Saved. Did you apply?');
+  } else if (page.sure) {
+    showForm(draft, 'Track the job on this page');
   } else {
-    $('message').textContent = job ? 'Saved. Did you apply?' : 'Track the job on this page';
-    fields.title.value = job?.title || draft.title;
-    fields.company.value = job?.company || draft.company;
-    $('form').hidden = false;
+    $('message').textContent = 'This page does not look like a job posting.';
+    $('anyway').hidden = false;
+    $('anyway').onclick = () => {
+      showForm(draft, 'Track the job on this page');
+      fields.title.focus();
+    };
   }
 } catch {
   $('message').textContent = 'Open a job posting, then click the Job Track icon to track it.';

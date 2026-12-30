@@ -1,0 +1,120 @@
+// The popup and the tracker, and that what they show survives a restart.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { cardText, launch, ld, readJobs, root, useExtension } from './harness.js';
+
+const pages = {
+  'https://boards.greenhouse.io/acme/jobs/7': ld({
+    title: 'Data Engineer', hiringOrganization: { name: 'Acme' }, employmentType: 'FULL_TIME',
+    description: '&lt;p&gt;Own the pipelines.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;SQL&lt;/li&gt;&lt;/ul&gt;',
+    jobLocation: { address: { addressLocality: 'Paris', addressCountry: 'FR' } },
+  }) + '<h1 class="app-title">Data Engineer</h1><form action="/acme/jobs/7/confirmation"><button>Submit Application</button></form>',
+  'https://careers.example.com/dev': '<meta property="og:site_name" content="Example Co"><main><h1>Staff Developer</h1><p>Do things.</p></main>',
+};
+const ext = useExtension(pages);
+
+const make = (id, title, status) => ({
+  id, key: `k:${id}`, site: 's', url: 'https://x.test/', title, company: 'Acme', location: '', salary: '', employmentType: '',
+  description: '', status, appliedAt: '', followUpAt: '', notes: '', contact: '', resume: '',
+  savedAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z', history: [],
+});
+
+test('dashboard lists, edits and deletes jobs', async (t) => {
+  const site = await ext.open(t, 'https://boards.greenhouse.io/acme/jobs/7');
+  await cardText(site, 'Track this job?');
+  await site.getByRole('button', { name: 'Mark applied' }).click();
+  await cardText(site, 'Marked as applied');
+
+  const page = await ext.open(t, ext.ui('dashboard.html'));
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e));
+  await page.getByRole('button', { name: 'Data Engineer' }).click();
+  await page.getByLabel('Notes', { exact: true }).fill('Call Sam');
+  await page.waitForTimeout(800); // saved while still focused
+  await page.locator('select[name=status]').selectOption('interviewing');
+  await page.locator('#history').getByText('Interviewing').waitFor();
+  const [job] = await ext.stored();
+  assert.deepEqual([job.notes, job.status], ['Call Sam', 'interviewing']);
+  await page.getByRole('button', { name: 'Delete job' }).click();
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  assert.equal((await ext.stored()).length, 1);
+  await page.getByRole('button', { name: 'Delete job' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
+  await page.getByText('No jobs yet').waitFor();
+  assert.deepEqual(await ext.stored(), []);
+  assert.deepEqual(errors, []);
+});
+
+test('popup tracks a page on an unsupported site', async (t) => {
+  const site = await ext.open(t, 'https://careers.example.com/dev?utm_source=x');
+  await site.addScriptTag({ path: `${root}src/lib/extract.js` });
+  const draft = await site.evaluate(() => globalThis.JobExtract.extract({ lenient: true }));
+  assert.equal(draft.key, 'url:https://careers.example.com/dev');
+
+  // Playwright cannot click the toolbar icon, which is what grants activeTab,
+  // so open the popup as a page and stub the injection.
+  const page = await ext.context.newPage();
+  t.after(() => page.close());
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e));
+  await page.addInitScript((result) => { chrome.scripting.executeScript = async () => [{ result }]; }, { job: draft, sure: true });
+  await page.goto(ext.ui('popup.html'));
+  await page.getByText('Track the job on this page').waitFor();
+  assert.equal(await page.getByLabel('Company').inputValue(), 'Example Co');
+  await page.getByLabel('Job title').fill('Staff Dev');
+  await page.getByRole('button', { name: 'Mark applied' }).click();
+  await page.getByText('Tracked as applied').waitFor();
+  assert.deepEqual((await ext.stored()).map((j) => [j.title, j.status]), [['Staff Dev', 'applied']]);
+  assert.deepEqual(errors, []);
+});
+
+test('dashboard: linked job opens, and unsaved text survives switching jobs', async (t) => {
+  await ext.worker.evaluate((jobs) => chrome.storage.local.set({ jobs }), { a: make('a', 'First', 'saved'), b: make('b', 'Second', 'applied') });
+  const page = await ext.open(t, ext.ui('dashboard.html#b'));
+  await page.getByRole('heading', { name: 'Second' }).waitFor();
+  await page.getByLabel('Contact').fill('Sam');
+  await page.getByRole('button', { name: 'First' }).click();
+  await page.getByRole('heading', { name: 'First' }).waitFor();
+  assert.equal(await page.getByLabel('Contact').inputValue(), '');
+  await page.goBack();
+  await page.getByRole('heading', { name: 'Second' }).waitFor();
+  assert.equal(await page.getByLabel('Contact').inputValue(), 'Sam');
+  await page.getByRole('button', { name: /^Saved/ }).click();
+  assert.equal(await page.locator('#rows li').count(), 1);
+});
+
+test('jobs are still there after Chrome is closed and reopened', async (t) => {
+  const profile = await mkdtemp(join(tmpdir(), 'job-track-'));
+  t.after(() => rm(profile, { recursive: true, force: true }));
+  const first = await launch(pages, { profile });
+  const site = await first.context.newPage();
+  await site.goto('https://boards.greenhouse.io/acme/jobs/7');
+  await cardText(site, 'Track this job?');
+  await site.getByRole('button', { name: 'Mark applied' }).click();
+  await cardText(site, 'Marked as applied');
+  const saved = await readJobs(first.worker);
+  await first.context.close();
+
+  const second = await launch(pages, { profile });
+  t.after(() => second.context.close());
+  assert.equal(saved.length, 1);
+  assert.deepEqual(await readJobs(second.worker), saved);
+  for (const path of ['popup.html', 'dashboard.html']) {
+    const page = await second.context.newPage();
+    await page.goto(second.ui(path));
+    await page.locator('#rows').getByText('Data Engineer').waitFor();
+  }
+});
+
+test('popup lists every job and searches them', async (t) => {
+  await ext.worker.evaluate((jobs) => chrome.storage.local.set({ jobs }),
+    Object.fromEntries(Array.from({ length: 30 }, (_, i) => [`j${i}`, make(`j${i}`, `Role ${i}`, 'applied')])));
+  const page = await ext.open(t, ext.ui('popup.html'));
+  await page.getByText('30 jobs tracked').waitFor();
+  assert.equal(await page.locator('#rows li').count(), 30);
+  await page.getByLabel('Search your jobs').fill('role 17');
+  assert.equal(await page.locator('#rows li').count(), 1);
+});

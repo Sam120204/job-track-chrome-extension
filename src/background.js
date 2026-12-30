@@ -1,4 +1,5 @@
 // The only writer of job data. Every page talks to it through messages.
+import './lib/extract.js';
 import { edit, isFollowUpDue, mergeDrafts, parseBackup, record, sameCompany } from './lib/jobs.js';
 
 const INTENT_TTL = 5 * 60 * 1000;
@@ -15,7 +16,7 @@ const getJobs = async () => (await chrome.storage.local.get({ jobs: {} })).jobs;
 const setJobs = (jobs) => chrome.storage.local.set({ jobs });
 const byKey = (jobs, key) => Object.values(jobs).find((j) => j.key === key);
 
-// Per-tab memory: { job, intent: { at, job } }. It carries a job from its posting
+// Per-tab memory: { job, intent: { at, job }, cards: { [job key]: { frame, at } } }. It carries a job from its posting
 // to a form or confirmation page that no longer says which job it was for.
 const tabKey = (id) => `tab:${id}`;
 const getTab = async (id) => (await chrome.storage.session.get(tabKey(id)))[tabKey(id)] || {};
@@ -29,17 +30,32 @@ async function track(draft, status) {
   return { job, previous };
 }
 
+// Jobs tracked before a site had its own branch in identify() are keyed by plain URL.
+// Give them today's key, so the site still recognises them.
+function rekey(job) {
+  if (!job.key.startsWith('url:') || !job.url) return job;
+  return { ...job, key: globalThis.JobExtract.identify(job.url).key };
+}
+
 const handlers = {
   // A document loaded: is it the result of a submit click on the previous one?
-  async hello(_msg, tab) {
-    const { intent } = await getTab(tab.id);
+  async hello({ since }, tab, frameId) {
+    const ctx = await getTab(tab.id);
+    const { intent } = ctx;
+    // A new page: forget the cards of the last one. Its frames may have reported in first.
+    if (frameId === 0 && ctx.cards) {
+      const cards = Object.fromEntries(Object.entries(ctx.cards).filter(([, card]) => card.at >= since));
+      await setTab(tab.id, { ...ctx, cards });
+    }
     return { intent: intent && Date.now() - intent.at < INTENT_TTL ? intent : null };
   },
 
-  async seen({ job }, tab) {
+  async seen({ job }, tab, frameId) {
     const ctx = await getTab(tab.id);
     const merged = ctx.job?.key === job.key ? mergeDrafts(job, ctx.job) : job;
-    await setTab(tab.id, { ...ctx, job: merged });
+    // A careers page and the form it embeds can both recognise the job: show one card.
+    const elsewhere = (ctx.cards?.[job.key]?.frame ?? frameId) !== frameId;
+    await setTab(tab.id, { ...ctx, job: merged, cards: { [job.key]: { frame: frameId, at: Date.now() }, ...ctx.cards } });
     const jobs = await getJobs();
     const { settings } = await chrome.storage.local.get({ settings: { autoPopup: true } });
     const { dismissed } = await chrome.storage.session.get({ dismissed: [] });
@@ -48,7 +64,7 @@ const handlers = {
       sameCompany: Object.values(jobs)
         .filter((j) => j.key !== job.key && j.status !== 'saved' && sameCompany(j.company, job.company))
         .map((j) => ({ title: j.title, appliedAt: j.appliedAt })),
-      show: settings.autoPopup && !dismissed.includes(job.key),
+      show: settings.autoPopup && !elsewhere && !dismissed.includes(job.key),
     };
   },
 
@@ -109,7 +125,7 @@ const handlers = {
   async import({ text }) {
     const jobs = await getJobs();
     let count = 0;
-    for (const job of parseBackup(text)) {
+    for (const job of parseBackup(text).map(rekey)) {
       const existing = byKey(jobs, job.key);
       if (existing && existing.updatedAt >= job.updatedAt) continue;
       if (existing) job.id = existing.id;
@@ -131,7 +147,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (!Object.hasOwn(handlers, msg?.type)) return;
   (async () => {
     try {
-      reply(await serialize(() => handlers[msg.type](msg, sender.tab)) || {});
+      reply(await serialize(() => handlers[msg.type](msg, sender.tab, sender.frameId)) || {});
     } catch (e) {
       reply({ error: e.message });
     }
@@ -157,4 +173,11 @@ async function refreshBadge() {
 chrome.storage.local.onChanged.addListener(refreshBadge);
 chrome.alarms.onAlarm.addListener(refreshBadge);
 chrome.alarms.create('badge', { periodInMinutes: 60 });
+// Reopening Chrome must wake the worker, or the badge stays blank until a job page loads.
+chrome.runtime.onStartup.addListener(refreshBadge);
+chrome.runtime.onInstalled.addListener(() => serialize(async () => {
+  const jobs = await getJobs();
+  const changed = Object.values(jobs).map(rekey).filter((job) => job.key !== jobs[job.id].key);
+  if (changed.length) await setJobs({ ...jobs, ...Object.fromEntries(changed.map((job) => [job.id, job])) });
+}));
 refreshBadge();

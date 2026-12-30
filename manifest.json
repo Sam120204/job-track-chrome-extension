@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Job Track",
-  "version": "0.2.0",
-  "description": "Pops up on job pages and keeps track of what you applied for, when, and the job description.",
+  "version": "0.3.0",
+  "description": "Spots job postings on any site and keeps track of what you applied for, when, and the job description.",
   "minimum_chrome_version": "123",
   "icons": { "16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png" },
   "action": { "default_icon": { "16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png" }, "default_popup": "src/ui/popup.html", "default_title": "Job Track" },
@@ -11,14 +11,26 @@
   "permissions": ["storage", "unlimitedStorage", "alarms", "activeTab", "scripting"],
   "content_scripts": [
     {
-      "matches": [
-        "https://www.linkedin.com/*",
-        "https://*.indeed.com/*",
-        "https://www.glassdoor.com/*",
-        "https://www.ziprecruiter.com/*",
-        "https://www.dice.com/*",
-        "https://wellfound.com/*",
-        "https://*.joinhandshake.com/*"
+      "matches": ["https://*/*"],
+      "exclude_matches": [
+        "https://*.greenhouse.io/*",
+        "https://jobs.lever.co/*",
+        "https://jobs.eu.lever.co/*",
+        "https://jobs.ashbyhq.com/*",
+        "https://*.myworkdayjobs.com/*",
+        "https://*.myworkdaysite.com/*",
+        "https://jobs.smartrecruiters.com/*",
+        "https://apply.workable.com/*",
+        "https://*.icims.com/*",
+        "https://*.bamboohr.com/*",
+        "https://*.jobvite.com/*",
+        "https://*.teamtailor.com/*",
+        "https://*.recruitee.com/*",
+        "https://*.jobs.personio.com/*",
+        "https://*.jobs.personio.de/*",
+        "https://*.breezy.hr/*",
+        "https://ats.rippling.com/*",
+        "https://*.pinpointhq.com/*"
       ],
       "js": ["src/lib/extract.js", "src/content.js"]
     },
@@ -33,7 +45,15 @@
         "https://jobs.smartrecruiters.com/*",
         "https://apply.workable.com/*",
         "https://*.icims.com/*",
-        "https://*.bamboohr.com/*"
+        "https://*.bamboohr.com/*",
+        "https://*.jobvite.com/*",
+        "https://*.teamtailor.com/*",
+        "https://*.recruitee.com/*",
+        "https://*.jobs.personio.com/*",
+        "https://*.jobs.personio.de/*",
+        "https://*.breezy.hr/*",
+        "https://ats.rippling.com/*",
+        "https://*.pinpointhq.com/*"
       ],
       "all_frames": true,
       "js": ["src/lib/extract.js", "src/content.js"]

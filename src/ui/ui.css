@@ -37,6 +37,8 @@ button.quiet:hover { background: var(--hover); }
 button.danger { color: var(--danger); }
 input, select, textarea { width: 100%; min-height: 36px; padding: 7px 10px; background: var(--panel); border: 1px solid var(--field); }
 input[type="checkbox"] { width: 16px; min-height: 16px; height: 16px; margin: 2px 0; accent-color: var(--primary); }
+input[type="date"] { height: 36px; }
+::placeholder { color: var(--muted); opacity: 1; }
 textarea { display: block; resize: vertical; field-sizing: content; min-height: 84px; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
@@ -55,44 +57,86 @@ textarea { display: block; resize: vertical; field-sizing: content; min-height: 
 .steps i { width: 10px; height: 4px; border-radius: 1px; background: var(--track); }
 .steps i.on { background: var(--accent); }
 
-/* One job in a list: the whole row is the button. */
-.job { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 16px; width: 100%; padding: 12px 16px;
-  text-align: left; font-weight: 400; background: none; border: 0; border-radius: 0; }
+.brand { display: flex; align-items: center; gap: 8px; }
+.brand img { display: block; }
+.grow { flex: 1; min-width: 0; }
+.monogram { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 6px;
+  font-weight: 600; color: var(--muted); background: var(--hover); border: 1px solid var(--line); }
+
+/* One job in a list: the whole row is the button. Compact by default; the
+   tracker's list spreads it into columns when it has the width. */
+.job { display: grid; grid-template: auto auto / auto minmax(0, 1fr) auto; gap: 0 12px; align-items: center;
+  width: 100%; padding: 10px 16px; text-align: left; font-weight: 400; background: none; border: 0; border-radius: 0; }
 .job:hover { background: var(--hover); }
 .job:focus-visible { outline-offset: -2px; }
-.job[aria-current="true"] { background: var(--hover); box-shadow: inset 0 0 0 1px var(--field); }
+.job[aria-current="true"] { background: var(--hover); box-shadow: inset 2px 0 0 var(--accent); }
 .job strong { font-weight: 600; }
-.job > :nth-child(even) { text-align: right; justify-content: end; }
-.job .stage { font-size: 13px; }
+.job > .monogram, .job > .who { grid-row: 1 / -1; }
+.job .who { display: grid; }
+.job .stage { justify-self: end; }
+.job .stage, .job .when, .job .next { font-size: 13px; }
+.job .when, .job .next { grid-column: 3; text-align: right; white-space: nowrap; }
+.job.is-due .when, .job:not(.is-due) .next { display: none; }
+.list { container-type: inline-size; }
+@container (min-width: 720px) {
+  .job { grid-template: auto / auto minmax(0, 1fr) 128px 112px 128px; gap: 0 24px; padding: 12px 24px; }
+  .job > .monogram { margin-right: -12px; }
+  .job .stage { justify-self: start; }
+  .job .when, .job .next { grid-column: auto; text-align: left; }
+  .job.is-due .when, .job:not(.is-due) .next { display: inline; }
+}
 
-/* Popup */
-.popup { width: 360px; }
-.popup > header { padding: 8px 8px 8px 16px; border-bottom: 1px solid var(--line); }
-.popup > section { padding: 16px; border-bottom: 1px solid var(--line); background: var(--panel); }
+/* Popup. Chrome allows it 600px of height; the list takes what the page section leaves. */
+.popup { display: flex; flex-direction: column; width: 400px; max-height: 600px; background: var(--panel); }
+.popup > * { flex: none; }
+.popup > header { padding: 8px 8px 8px 16px; }
+.popup > section { padding: 16px; border-block: 1px solid var(--line); background: var(--bg); }
+.popup > section > button { margin-top: 12px; }
 .popup form { display: grid; gap: 12px; margin-top: 12px; }
 .popup form .row > * { flex: 1; }
-.popup .found { display: grid; gap: 8px; justify-items: start; margin-top: 8px; }
-.popup #recentTitle { padding: 12px 16px 4px; font-size: 13px; color: var(--muted); font-weight: 500; }
-.popup ul { padding-bottom: 8px; }
+.popup .found { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+.popup .found > div { flex: 1; min-width: 0; }
+.popup .found > button { flex: none; }
+.popup h3 { overflow-wrap: anywhere; }
+.popup .all { flex: 0 1 auto; display: flex; flex-direction: column; min-height: 200px; }
+.popup .all > .row { padding: 12px 16px 8px; }
+.popup .all h2 { font-size: 14px; line-height: 20px; }
+.popup .all input { flex: none; width: auto; margin: 0 16px 8px; }
+.popup ul { overflow-y: auto; }
 .popup .job { padding-block: 8px; }
+.popup #none:not(:empty) { padding: 8px 16px 16px; }
 
-/* Tracker */
-.tracker { display: grid; grid-template: auto minmax(0, 1fr) / minmax(340px, 440px) minmax(0, 1fr); height: 100dvh; }
-.tracker > header { grid-column: 1 / -1; padding: 12px 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
-.tracker .side { display: grid; grid-template-rows: auto auto minmax(0, 1fr); min-height: 0; border-right: 1px solid var(--line); background: var(--panel); }
-.tools { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding: 16px 16px 12px; }
-.filters { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 12px 12px; border-bottom: 1px solid var(--line); }
-.filters button { min-height: 28px; padding: 3px 8px; font-size: 13px; }
-.filters button[aria-pressed="true"] { background: var(--text); color: var(--panel); }
-.filters span { font-variant-numeric: tabular-nums; }
+/* Tracker: lists, jobs, and beside them the job that is open. */
+.tracker { display: grid; grid-template: minmax(0, 1fr) / 208px minmax(0, 1fr); height: 100dvh; }
+.tracker.showing { grid-template-columns: 208px minmax(300px, 380px) minmax(0, 1fr); }
+.tracker:not(.showing) .detail { display: none; }
+.nav { display: flex; flex-direction: column; gap: 20px; padding: 20px 12px 12px; border-right: 1px solid var(--line); }
+.nav .brand { padding-inline: 8px; }
+.nav > button { margin-top: auto; padding-inline: 8px; text-align: left; }
+.filters { display: grid; gap: 2px; }
+.filters button { display: flex; justify-content: space-between; gap: 8px; min-height: 36px; padding: 7px 8px; white-space: nowrap; }
+.filters button span { color: var(--muted); font-weight: 400; }
+.filters button.is-due span { color: var(--due); font-weight: 600; }
+.filters button[aria-pressed="true"] { background: var(--panel); border-color: var(--line); }
+.tracker .side { display: grid; grid-template-rows: auto minmax(0, 1fr); min-width: 0; min-height: 0; background: var(--panel); }
+.tools { display: grid; grid-template-columns: minmax(0, 1fr) minmax(160px, 280px) auto; align-items: center; gap: 8px; padding: 14px 24px;
+  border-bottom: 1px solid var(--line); }
+.showing .tools { grid-template-columns: minmax(0, 1fr) auto; padding-inline: 16px; }
+.showing .tools h2 { grid-column: 1 / -1; }
 .list { overflow-y: auto; }
 .list li + li { border-top: 1px solid var(--line); }
-.empty { display: grid; gap: 12px; justify-items: start; padding: 24px 16px; }
+.empty { display: grid; gap: 12px; justify-items: start; padding: 32px 24px; }
+#message { position: fixed; inset: auto 16px calc(16px + env(safe-area-inset-bottom)) auto; z-index: 10; padding: 8px 12px; background: var(--panel);
+  border: 1px solid var(--field); border-radius: 6px; }
+.popup #message { position: static; padding: 0; background: none; border: 0; }
+#message:empty { display: none; }
 
-.detail { overflow-y: auto; padding: 24px 32px 48px; }
+.detail { overflow-y: auto; padding: 16px 32px 48px; border-left: 1px solid var(--line); }
 .detail > * { max-width: 760px; }
-.detail #back { display: none; margin: 0 0 12px -12px; }
-.detail .top { align-items: start; gap: 24px; }
+.detail #back { margin: 0 0 12px -12px; }
+.detail .top { align-items: start; gap: 12px; }
+.detail .top .monogram { width: 44px; height: 44px; font-size: 16px; }
+.detail .top .button { flex: none; }
 .detail h2:focus { outline: none; }
 .detail form { display: grid; gap: 32px; margin-top: 24px; }
 .group { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px; }
@@ -102,9 +146,8 @@ textarea { display: block; resize: vertical; field-sizing: content; min-height: 
 .history { display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: 13px; color: var(--muted); }
 .detail textarea[name="description"] { line-height: 22px; }
 .detail .end { margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--line); }
-.placeholder { padding-top: 96px; }
 
-#settings { position: fixed; inset: 60px 16px auto auto; width: 300px; padding: 16px; color: var(--text); background: var(--panel);
+#settings { position: fixed; inset: auto auto 60px 12px; width: 300px; padding: 16px; color: var(--text); background: var(--panel);
   border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 10px 15px -3px rgb(0 0 0 / .1), 0 4px 6px -4px rgb(0 0 0 / .1); }
 #settings > * + * { margin-top: 12px; }
 #settings label { align-items: start; }
@@ -115,13 +158,18 @@ dialog h2 { font-size: 16px; line-height: 24px; }
 dialog p { margin: 8px 0 24px; }
 dialog .row { justify-content: end; }
 
-@media (max-width: 860px) {
-  .tracker { grid-template-columns: minmax(0, 1fr); }
-  .tracker .side { border-right: 0; }
-  .tracker.showing .side, .tracker:not(.showing) .detail { display: none; }
-  .detail { padding: 16px 16px 40px; }
-  .detail #back { display: inline-block; }
+@media (max-width: 960px) {
+  .tracker, .tracker.showing { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); }
+  .nav { flex-flow: row wrap; justify-content: space-between; gap: 8px; padding: 8px 12px; border-right: 0; border-bottom: 1px solid var(--line); }
+  .nav > button { margin: 0; }
+  .filters { order: 1; display: flex; width: 100%; overflow-x: auto; padding: 3px; }
+  .tracker.showing .side, .showing .filters { display: none; }
+  .tools { padding-inline: 16px; }
+  .detail { padding: 16px 16px 40px; border-left: 0; }
+  #settings { inset: 52px 12px auto auto; }
 }
 @media (max-width: 520px) {
+  .tools { grid-template-columns: minmax(0, 1fr) auto; }
+  .tools h2 { grid-column: 1 / -1; }
   .group > .third, .group > .half { grid-column: 1 / -1; }
 }

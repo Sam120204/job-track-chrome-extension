@@ -17,6 +17,13 @@ test('one job has one key across its listing, form and confirmation URLs', () =>
     [`ashby:${UUID}`]: [`https://jobs.ashbyhq.com/acme/${UUID}`, `https://jobs.ashbyhq.com/acme/${UUID}/application`],
     'workday:acme/dev_r1': ['https://acme.wd1.myworkdayjobs.com/en-US/Careers/job/NYC/Dev_R1',
       'https://acme.wd1.myworkdayjobs.com/Careers/job/Dev_R1/apply/applyManually'],
+    'greenhouse:55': ['https://www.acme.com/careers/role?gh_jid=55', 'https://boards.greenhouse.io/embed/job_app?for=acme&token=55'],
+    'icims:careers-acme/12': ['https://careers-acme.icims.com/jobs/12/dev/job?mode=view', 'https://careers-acme.icims.com/jobs/12/dev/login'],
+    'teamtailor:acme/12': ['https://acme.teamtailor.com/jobs/12-dev', 'https://acme.teamtailor.com/jobs/12-dev/applications/new'],
+    'breezy:acme/ab12': ['https://acme.breezy.hr/p/ab12-dev', 'https://acme.breezy.hr/p/ab12-dev/apply'],
+    'jobvite:oabc': ['https://jobs.jobvite.com/acme/job/oABC', 'https://jobs.jobvite.com/acme/job/oABC/apply'],
+    'oracle:12': ['https://x.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX/job/12', 'https://x.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX/job/12/apply/email'],
+    'url:https://acme.com/jobs/dev': ['https://acme.com/jobs/dev/', 'https://acme.com/jobs/dev/apply', 'https://acme.com/jobs/dev/thank-you?utm_source=x'],
   };
   for (const [key, urls] of Object.entries(groups)) {
     for (const url of urls) assert.equal(identify(url).key, key, url);
@@ -30,8 +37,13 @@ test('unknown sites are keyed by URL without tracking parameters', () => {
   assert.equal(identify('https://www.linkedin.com/feed/').specific, false);
 });
 
+test('only a route survives in the hash, and only a posting loses its form step', () => {
+  assert.equal(identify('https://acme.com/careers#/job/3').key, 'url:https://acme.com/careers#/job/3');
+  assert.equal(identify('https://acme.com/jobs/apply?id=3').key, 'url:https://acme.com/jobs/apply?id=3');
+});
+
 test('submission signals', () => {
-  for (const l of ['Submit application', 'Submit', 'Submit your application', 'Send application']) assert.ok(isSubmitLabel(l), l);
+  for (const l of ['Submit application', 'Submit', 'Submit your application', 'Send application', 'Complete application']) assert.ok(isSubmitLabel(l), l);
   for (const l of ['Apply', 'Easy Apply', 'Submit feedback', 'Next', '']) assert.ok(!isSubmitLabel(l), l);
   for (const t of ['Your application was sent to Acme', 'Thank you for applying!', 'Application submitted', 'We have received your application']) {
     assert.equal(countConfirmations(t), 1, t);

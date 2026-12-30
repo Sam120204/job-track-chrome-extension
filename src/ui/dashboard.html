@@ -5,13 +5,11 @@
 <title>Job Track</title>
 <link rel="stylesheet" href="ui.css">
 <body class="tracker">
-  <header class="row spread">
-    <h1>Job Track</h1>
-    <div class="row">
-      <p id="message" role="status"></p>
-      <button popovertarget="settings">Settings</button>
-    </div>
-  </header>
+  <nav class="nav" aria-label="Job lists">
+    <h1 class="brand"><img src="../../icons/48.png" alt="" width="24" height="24">Job Track</h1>
+    <div id="filters" class="filters" role="group" aria-label="Show"></div>
+    <button id="settingsButton" class="quiet" popovertarget="settings">Settings</button>
+  </nav>
 
   <div id="settings" popover>
     <label class="row"><input id="autoPopup" type="checkbox"> Pop up automatically on job pages</label>
@@ -20,12 +18,13 @@
       <button id="backup">Back up everything</button>
       <button id="restore">Restore a backup</button>
     </div>
-    <p class="muted">Your jobs are stored only in this browser. Removing the extension deletes them.</p>
+    <p class="muted">Your jobs are stored in this browser and stay when you close it. Removing the extension deletes them.</p>
     <input id="file" type="file" accept=".json,application/json" hidden>
   </div>
 
-  <section class="side" aria-label="Jobs">
+  <section class="side" aria-labelledby="listTitle">
     <div class="tools">
+      <h2 id="listTitle"></h2>
       <input id="search" type="search" placeholder="Search jobs and notes" aria-label="Search jobs and notes">
       <select id="sort" aria-label="Sort">
         <option value="recent">Newest</option>
@@ -33,7 +32,6 @@
         <option value="company">Company</option>
       </select>
     </div>
-    <div id="filters" class="filters" role="group" aria-label="Show"></div>
     <div class="list">
       <ul id="rows"></ul>
       <div id="empty" class="empty" hidden></div>
@@ -41,15 +39,15 @@
   </section>
 
   <main class="detail">
-    <p id="placeholder" class="placeholder muted">Select a job to see its description and notes.</p>
     <article id="job" hidden>
       <button id="back" class="quiet">← All jobs</button>
-      <div class="row spread top">
-        <div>
+      <div class="row top">
+        <span id="monogram"></span>
+        <div class="grow">
           <h2 id="title" tabindex="-1"></h2>
           <p id="summary" class="muted"></p>
         </div>
-        <a id="link" class="button" target="_blank" rel="noopener noreferrer" style="flex:none">Open posting</a>
+        <a id="link" class="button" target="_blank" rel="noopener noreferrer">Open posting</a>
       </div>
       <form id="form">
         <div class="group">
@@ -74,6 +72,8 @@
       <div class="end"><button id="delete" class="danger">Delete job</button></div>
     </article>
   </main>
+
+  <p id="message" role="status"></p>
 
   <dialog id="confirm" role="alertdialog" aria-labelledby="confirmTitle" aria-describedby="confirmText">
     <h2 id="confirmTitle">Delete this job?</h2>

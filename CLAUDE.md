@@ -9,9 +9,9 @@ Job Track is a Manifest V3 Chrome extension that pops up on job pages and record
 ```bash
 npm test                 # everything
 npm run test:unit        # pure logic, fast
-npm run test:e2e         # real extension in Chromium against fixture pages
+npm run test:e2e         # real extension in Chromium against fixture pages (e2e.test.js: job sites, ui.test.js: popup and tracker)
 node --test --test-name-pattern="LinkedIn" test/e2e.test.js   # tests matching a name
-SCREENSHOTS=/some/dir npm run test:e2e                         # also save UI screenshots
+npm run screenshots      # redraw docs/screenshots for the README; run after UI changes
 ```
 
 The e2e tests need `playwright` with its Chromium. It is preinstalled in Claude Code cloud sessions and deliberately not in `package.json`; elsewhere run `npm install --no-save playwright && npx playwright install chromium`.
@@ -24,11 +24,21 @@ Data flows one way: **page → `src/lib/extract.js` → `src/content.js` → mes
 
 - `src/background.js` is the only writer of `jobs`. Its handlers run through a serial queue so read-modify-write cannot interleave. Add a new write as a handler there.
 - `src/lib/jobs.js` holds the pure record logic (record, edit, merge, CSV, backup), imported by the service worker, UI pages and unit tests.
-- `src/lib/extract.js` is a classic script exposing `globalThis.JobExtract`, because content scripts cannot use static imports. The popup also injects it on demand (via `activeTab`) into sites outside the manifest.
+- `src/lib/extract.js` is a classic script exposing `globalThis.JobExtract`, because content scripts cannot use static imports. The popup also injects it on demand (via `activeTab`), and the service worker imports it for `identify()`.
 
 ### Job identity
 
-`identify(url)` produces `key`, the dedupe key. It must be the same on a job's listing, form and confirmation URLs. `specific: true` means the URL itself names one job; otherwise the key is just the cleaned URL.
+`identify(url)` produces `key`, the dedupe key. It must be the same on a job's listing, form and confirmation URLs. `specific: true` means the URL itself names one job; otherwise the key is just the cleaned URL, without form steps such as `/apply`.
+
+Changing how a site is keyed orphans jobs stored under the old key. `rekey()` in `background.js` upgrades plain-URL keys on install and restore; other changes need their own migration.
+
+### Recognising a job page
+
+The content script runs on every https page, so `extract()` must stay cheap and return null on anything that is not one job. In order: JSON-LD, `SELECTORS`, then `looksLikeJob()` (a title, one to three Apply buttons or a resume form, and typical posting phrases). Hosts that companies embed in iframes are in the manifest's `all_frames` group; `seen` shows one card when a page and its iframe both find the job.
+
+### Persistence
+
+Jobs live in `chrome.storage.local`, tied to the extension ID, which for an unpacked extension comes from its folder path. Do not add a `key` to `manifest.json`: it would change the ID and leave existing users with an empty tracker.
 
 ### Detecting an application
 
@@ -55,4 +65,4 @@ LinkedIn and Indeed change the URL before the new job's content arrives. `detect
 
 ### Adding a job site
 
-Add its host to `manifest.json` (the `all_frames` group if companies embed it in iframes), a branch in `identify()`, and `SELECTORS` if it lacks JSON-LD. Then add URLs to the key test in `test/unit.test.js`. Test fixtures are hand-written approximations, so passing e2e tests do not prove the selectors match the live site.
+Most sites need nothing. If one job has different URLs for its posting and form, add it to `PATTERNS` (or a branch in `identify()`). Add `SELECTORS` if it is misread, and its host to both `exclude_matches` and the `all_frames` group in `manifest.json` if companies embed it in iframes. Then add URLs to the key test in `test/unit.test.js`. Test fixtures are hand-written approximations, so passing e2e tests do not prove the selectors match the live site.

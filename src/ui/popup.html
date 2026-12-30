@@ -5,12 +5,13 @@
 <link rel="stylesheet" href="ui.css">
 <body class="popup">
   <header class="row spread">
-    <h1>Job Track</h1>
+    <h1 class="brand"><img src="../../icons/48.png" alt="" width="24" height="24">Job Track</h1>
     <button id="dashboard" class="quiet">Open tracker</button>
   </header>
   <section aria-label="This page">
     <p id="message" role="status">Reading this page…</p>
     <div id="found" class="found" hidden></div>
+    <button id="anyway" hidden>Track it anyway</button>
     <form id="form" hidden>
       <label class="field"><span>Job title</span><input name="title" required></label>
       <label class="field"><span>Company</span><input name="company"></label>
@@ -21,8 +22,15 @@
       </div>
     </form>
   </section>
-  <h2 id="recentTitle" hidden></h2>
-  <ul id="recent" aria-labelledby="recentTitle"></ul>
+  <div id="all" class="all" hidden>
+    <div class="row spread">
+      <h2 id="count"></h2>
+      <p id="due" class="due"></p>
+    </div>
+    <input id="search" type="search" placeholder="Search your jobs" aria-label="Search your jobs">
+    <ul id="rows" aria-labelledby="count"></ul>
+    <p id="none" class="muted" role="status"></p>
+  </div>
   <script type="module" src="popup.js"></script>
 </body>
 </html>

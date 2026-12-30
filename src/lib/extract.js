@@ -11,6 +11,29 @@
     return decodeURIComponent(s || '').replace(/[-_+]+/g, ' ').trim();
   }
 
+  // Sites whose job URLs need no special handling: [site, host, path]. The path's
+  // `job` group is the posting, without any trailing form step; `id` names it.
+  const PATTERNS = [
+    ['icims', /\.icims\.com$/, /^(?<job>\/jobs\/(?<id>\d+))/],
+    ['bamboohr', /\.bamboohr\.com$/, /^(?<job>\/careers\/(?<id>\d+))/],
+    ['glassdoor', /(^|\.)glassdoor\.[a-z.]+$/, /^(?<job>\/job-listing\/.*?JV_.*?(?<id>\d+)\.htm)/],
+    ['dice', /(^|\.)dice\.com$/, /^(?<job>\/job-detail\/(?<id>[\w-]+))/],
+    ['wellfound', /(^|\.)wellfound\.com$/, /^(?<job>\/jobs\/(?<id>\d+)[^/]*)/],
+    ['handshake', /\.joinhandshake\.(com|co\.uk)$/, /^(?<job>\/(?:stu\/)?(?:jobs|job-search)\/(?<id>\d+))/],
+    ['jobvite', /^(jobs|careers)\.jobvite\.com$/, /^(?<job>\/(?:[^/]+\/)?job\/(?<id>\w+))/],
+    ['teamtailor', /\.teamtailor\.com$/, /^(?<job>(?:\/[a-z]{2}(?:-[a-zA-Z]{2})?)?\/jobs\/(?<id>\d+)[^/]*)/],
+    ['recruitee', /\.recruitee\.com$/, /^(?<job>(?:\/l\/[a-z]{2})?\/o\/(?<id>[^/]+))/],
+    ['personio', /\.jobs\.personio\.(com|de)$/, /^(?<job>\/job\/(?<id>\d+))/],
+    ['breezy', /\.breezy\.hr$/, /^(?<job>\/p\/(?<id>[0-9a-f]+)[^/]*)/],
+    ['rippling', /^ats\.rippling\.com$/, /^(?<job>\/(?:[a-z]{2}-[A-Z]{2}\/)?[^/]+\/jobs\/(?<id>[0-9a-f-]{36}))/],
+    ['pinpoint', /\.pinpointhq\.com$/, /^(?<job>(?:\/[a-z]{2})?\/(?:postings|jobs)\/(?<id>[\w-]+))/],
+    ['oracle', /\.oraclecloud\.com$/, /^(?<job>\/hcmUI\/CandidateExperience\/.*?\/job\/(?<id>\w+))/],
+  ];
+  const TENANT_SITES = ['icims', 'bamboohr', 'teamtailor', 'recruitee', 'personio', 'breezy', 'pinpoint'];
+
+  // Form steps that career sites append to a posting's URL.
+  const FORM_STEP = /^(\/.+\/[^/]+)\/(?:apply(?:-now)?|application|applications\/new|confirmation|thank-?you|thanks|success)$/i;
+
   // Returns { site, key, url, specific, company }.
   // `key` is the dedupe key, and must be the same on a job's listing, form and
   // confirmation pages. `specific` means the URL itself names one job.
@@ -57,9 +80,24 @@
       return found('workable', m[2], `${u.origin}/${m[1]}/j/${m[2]}/`, slug(m[1]));
     }
 
+    for (const [site, hosts, paths] of PATTERNS) {
+      if (!hosts.test(host) || !(m = path.match(paths))) continue;
+      // Job numbers on these are only unique within one company's subdomain.
+      const tenant = TENANT_SITES.includes(site) ? host.split('.')[0] : '';
+      const company = tenant.replace(/^(careers?|jobs?)-|-(careers?|jobs?)$/g, '');
+      return found(site, `${tenant && `${tenant}/`}${m.groups.id}`, u.origin + m.groups.job, slug(company));
+    }
+
+    // A company's own careers page showing a Greenhouse or Ashby job.
+    const embedded = /^\d+$/.test(q.get('gh_jid')) ? ['greenhouse', q.get('gh_jid')]
+      : /^[0-9a-f-]{36}$/i.test(q.get('ashby_jid')) ? ['ashby', q.get('ashby_jid')] : null;
+
     for (const p of [...q.keys()]) if (TRACKING_PARAM.test(p)) q.delete(p);
-    u.hash = '';
+    if (!/^#!?\//.test(u.hash)) u.hash = ''; // "#/job/12" is a route, "#top" is not
+    const posting = path.replace(/\/$/, '').match(FORM_STEP)?.[1];
+    if (posting) u.pathname = posting;
     const url = u.href.replace(/\/$/, '');
+    if (embedded) return found(...embedded, url);
     return { site: host.replace(/^www\./, ''), key: `url:${url}`, url, specific: false, company: '' };
   }
 
@@ -202,14 +240,62 @@
     return out;
   }
 
-  // Last resort for pages the user explicitly asks to track from the popup.
+  // Guess from headings and meta tags. Used where a page is known to be about a job
+  // but does not describe it in JSON-LD or through SELECTORS.
   function fromMeta(doc) {
     const meta = (n) => clean(doc.querySelector(`meta[property="${n}"], meta[name="${n}"]`)?.content);
     return {
-      title: clean(doc.querySelector('h1')?.innerText) || meta('og:title') || clean(doc.title),
-      company: meta('og:site_name'),
+      title: jobHeading(doc) || clean(doc.querySelector('h1')?.innerText) || meta('og:title') || clean(doc.title),
+      company: meta('og:site_name').replace(/\s*(?:[-|–:]\s*)?\b(?:careers?|jobs?)( site| page)?$/i, ''),
       description: cleanBlock((doc.querySelector('main, article') || doc.body).innerText),
     };
+  }
+
+  // --- Is an unfamiliar page a job posting or an application form? -----------
+
+  const JOB_WORD = '(?:jobs?|careers?|positions?|openings?|vacanc(?:y|ies)|requisitions?|recruit(?:ing|ment)?)';
+  const JOB_URL = new RegExp(`(?:^|[^a-z])${JOB_WORD}(?:[^a-z]|$)`, 'i');
+  const APPLY_LABEL = /^(?:(?:easy |quick )?apply(?: now| here| today| online)?|apply (?:for|to) (?:this |the )?(?:job|role|position|opening|vacancy)|(?:start|begin|submit|send)(?: my| your| an)? application|i'?m interested)$/i;
+  const NOT_A_TITLE = new RegExp(`^(?:(?:our |all |open |current |job |search )*${JOB_WORD}(?: search| results| at .*)?|(?:open|available) roles|join (?:us|our team).*|work (?:with|at) .*|search (?:jobs|results|for .*|our .*)|apply(?: (?:now|here|today|online|for|to) ?.*)?|application(?: form| for .*| submitted.*)?|my applications?)$`, 'i');
+  const JOB_TEXT = [
+    /\bresponsibilities\b|what you(?:'|’)ll (?:do|be doing)|what you will do|your (?:role|mission|tasks)\b/i,
+    /\bqualifications\b|what (?:we(?:'|’)re|we are) looking for|who you are|about you\b|(?:job|key|minimum|role) requirements/i,
+    /about (?:the|this) (?:role|job|position|opportunity)|(?:job|role|position) (?:description|summary|overview)/i,
+    /years(?:'|’)? (?:of )?(?:\w+ ){0,3}experience/i,
+    /equal opportunity employer|reasonable accommodation|without regard to race/i,
+    /\b(?:full|part)[- ]time\b|\bpermanent (?:role|position|contract)\b|\binternship\b/i,
+    /\b(?:resume|résumé|curriculum vitae|cover letter)\b/i,
+    /salary range|(?:base|annual) (?:salary|pay)|compensation range/i,
+  ];
+
+  const visible = (node) => node.getClientRects().length > 0;
+
+  function jobHeading(doc) {
+    const headings = [...doc.querySelectorAll('h1')].filter(visible).map((h) => clean(h.innerText));
+    return headings.find((t) => t.length > 2 && t.length < 150 && !NOT_A_TITLE.test(t)) || '';
+  }
+
+  // The site itself is about jobs, going by its address.
+  function isJobUrl(href) {
+    const id = identify(href);
+    const { hostname, pathname, hash } = new URL(href);
+    return id.specific || Object.hasOwn(SELECTORS, id.site) || JOB_URL.test(`${hostname}${pathname}${hash}`);
+  }
+
+  // Cheap checks first: this runs on every page the user visits.
+  function looksLikeJob(doc) {
+    if (/(^|\.)(linkedin|indeed)\.com$/.test(location.hostname)) return false; // read by SELECTORS alone
+    if (!jobHeading(doc)) return false;
+    const applies = [...doc.querySelectorAll('button, a, input[type="submit"], [role="button"]')]
+      .filter((n) => APPLY_LABEL.test(clean(n.textContent || n.value)) && visible(n));
+    // An Apply button per row is a list of jobs. One posting repeats it once or twice.
+    if (applies.length > 3) return false;
+    const hasForm = Boolean(doc.querySelector('form input[type="file"]')) &&
+      Boolean(doc.querySelector('form input[type="email"], form input[name*="email" i]'));
+    if (!applies.length && !hasForm) return false;
+    const text = doc.body.innerText.slice(0, 100000);
+    const signals = JOB_TEXT.filter((re) => re.test(text)).length;
+    return signals >= (isJobUrl(location.href) ? 2 : 4);
   }
 
   // Returns a job draft, or null when the page is not clearly about one job.
@@ -220,7 +306,9 @@
     const dom = id.specific ? fromSelectors(document, id.site) : {};
     // LinkedIn and Indeed swap jobs in place, leaving any JSON-LD stale.
     const sources = ['linkedin', 'indeed'].includes(id.site) ? [dom, ld] : [ld, dom];
-    if (lenient) sources.push(fromMeta(document));
+    // A known job URL without selectors of its own, or a page that reads like a posting.
+    const guess = lenient || (id.specific && !SELECTORS[id.site]) || (!ld && !dom.title && looksLikeJob(document));
+    if (guess && (lenient || ld || jobHeading(document))) sources.push(fromMeta(document));
     const pick = (field) => sources.map((s) => s?.[field]).find(Boolean) || '';
 
     const title = pick('title');
@@ -245,6 +333,7 @@
     'application (?:has been |was |is )?(?:successfully )?(?:submitted|sent|received)',
     'thank(?:s| you)(?: so much| very much)? for (?:applying|your application|submitting your application)',
     '(?:submitted|received) your application',
+    'successfully applied',
   ].join('|'), 'gi');
 
   function countConfirmations(text) {
@@ -259,10 +348,17 @@
   }
 
   function isSubmitLabel(label) {
-    return /^(?:submit|send)(?: (?:my|your|the|this))?(?: job)?(?: application)?$/i.test(clean(label));
+    return /^(?:(?:submit|send)(?: (?:my|your|the|this))?(?: job)?(?: application)?|(?:complete|finish)(?: my| your)? application)$/i.test(clean(label));
+  }
+
+  // "Apply" usually opens a form, but on a form that takes a resume it sends it.
+  function isSubmitButton(button) {
+    const label = clean(button.innerText || button.value || button.getAttribute('aria-label'));
+    return isSubmitLabel(label) || (APPLY_LABEL.test(label) && Boolean(button.form?.querySelector('input[type="file"]')));
   }
 
   globalThis.JobExtract = {
-    identify, extract, formatSalary, salaryFromText, countConfirmations, isConfirmationUrl, isSubmitLabel,
+    identify, extract, formatSalary, salaryFromText, countConfirmations, isConfirmationUrl,
+    isSubmitLabel, isSubmitButton, isJobUrl,
   };
 })();

@@ -65,6 +65,12 @@ export function isFollowUpDue(job, today = localDay()) {
   return Boolean(job.followUpAt) && job.followUpAt <= today && ['applied', 'interviewing'].includes(job.status);
 }
 
+// Does the job contain every word of the search?
+export function matches(job, query) {
+  const text = [job.title, job.company, job.location, job.notes, job.contact, job.description].join(' ').toLowerCase();
+  return query.toLowerCase().split(/\s+/).every((word) => text.includes(word));
+}
+
 export function sameCompany(a, b) {
   const norm = (s) => (s || '').toLowerCase().replace(/\b(inc|llc|ltd|gmbh|corp|co)\b\.?/g, '').replace(/[^\p{L}\p{N}]/gu, '');
   return norm(a) !== '' && norm(a) === norm(b);

@@ -1,6 +1,6 @@
-// Runs on supported job sites: finds the job, shows the card, notices submissions.
+// Runs on every https page: finds the job, shows the card, notices submissions.
 (() => {
-  const { identify, extract, countConfirmations, isConfirmationUrl, isSubmitLabel } = globalThis.JobExtract;
+  const { identify, extract, countConfirmations, isConfirmationUrl, isSubmitButton, isJobUrl } = globalThis.JobExtract;
   const TICK = 1000;
   const MAX_TRIES = 25;
   const INTENT_TTL = 5 * 60 * 1000;
@@ -32,11 +32,15 @@
       --hover: light-dark(#f4f4f5, #27272a); --line: light-dark(#e4e4e7, #3f3f46); --field: light-dark(#a1a1aa, #52525b);
       --track: light-dark(#d4d4d8, #3f3f46); --accent: light-dark(#047857, #34d399); }
     * { box-sizing: border-box; margin: 0; }
-    .card { width: min(320px, calc(100vw - 32px)); border-radius: 8px; font: 14px/20px system-ui, sans-serif; text-align: left;
+    .card { width: min(320px, calc(100vw - 32px)); border-radius: 12px; font: 14px/20px system-ui, sans-serif; text-align: left;
       color: var(--text); background: var(--panel); border: 1px solid var(--line);
       box-shadow: 0 10px 15px -3px rgb(0 0 0 / .1), 0 4px 6px -4px rgb(0 0 0 / .1); }
-    header { display: flex; justify-content: space-between; align-items: center; padding: 6px 6px 0 16px; color: var(--muted); }
+    header { display: flex; justify-content: space-between; align-items: center; padding: 6px 6px 6px 16px; font-weight: 500; }
     .body { padding: 4px 16px 16px; }
+    .job { display: flex; gap: 12px; align-items: center; }
+    .job > div { min-width: 0; }
+    .monogram { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 6px;
+      font-weight: 600; color: var(--muted); background: var(--hover); border: 1px solid var(--line); }
     .title { font-weight: 600; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
     .detail { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .note { margin-top: 8px; text-wrap: pretty; }
@@ -55,7 +59,7 @@
   const TRACK = ['saved', 'applied', 'interviewing', 'offer'];
 
   // buttons: [label, onClick][]; the first is the main action.
-  function showCard({ heading, title, detail, note, status, buttons, key, autoClose }) {
+  function showCard({ heading, title, company, detail, note, status, buttons, key, autoClose }) {
     closeCard();
     host = document.createElement('div');
     host.id = 'job-track-card';
@@ -99,7 +103,9 @@
       return b;
     }));
 
-    const text = el('div', '', el('p', 'title', title), el('p', 'detail', detail));
+    const tile = el('span', 'monogram', [...(company || title).trim()][0]?.toUpperCase() || '?');
+    tile.setAttribute('aria-hidden', 'true');
+    const text = el('div', '', el('div', 'job', tile, el('div', '', el('p', 'title', title), el('p', 'detail', detail))));
     if (note) text.append(el('p', 'note', note));
     text.setAttribute('role', 'status');
     const body = el('div', 'body', text);
@@ -135,6 +141,7 @@
     showCard({
       heading,
       title: saved.title,
+      company: saved.company,
       detail: describe(saved),
       status: saved.status,
       autoClose: 12000,
@@ -160,7 +167,7 @@
       showCard({
         heading: tracked.status === 'saved' ? 'Saved, not applied yet'
           : tracked.status === 'applied' ? `You applied${when}` : `Status: ${tracked.status}`,
-        title: tracked.title, detail: describe(tracked), status: tracked.status, key: job.key,
+        title: tracked.title, company: tracked.company, detail: describe(tracked), status: tracked.status, key: job.key,
         buttons: tracked.status === 'saved' ? [applied, openTracker(tracked.id)] : [openTracker(tracked.id)],
       });
       return;
@@ -170,7 +177,7 @@
         (sameCompany.length > 2 ? ` and ${sameCompany.length - 2} more` : '')
       : '';
     showCard({
-      heading: 'Track this job?', title: job.title, detail: describe(job), note: others, key: job.key,
+      heading: 'Track this job?', title: job.title, company: job.company, detail: describe(job), note: others, key: job.key,
       buttons: [['Save', () => trackNow('saved', 'Saved for later')], applied],
     });
   }
@@ -188,6 +195,8 @@
     const settled = read === lastRead && (!staleDescription || draft.description !== staleDescription);
     lastRead = read;
     if (!settled && tries < MAX_TRIES) return;
+    // Still the previous job's text, on a URL that names no job: a leftover, not a posting.
+    if (!settled && staleDescription && !page.specific) return;
     job = draft;
     const info = await send({ type: 'seen', job });
     if (info.show && job === draft && !host) showJobCard(info);
@@ -198,6 +207,7 @@
     const result = await send({ type: 'submitted', job: draft, key });
     if (result.error) return;
     if (!result.job) {
+      if (!isJobUrl(href)) return; // some other kind of application
       showCard({
         heading: 'Application sent',
         title: 'Which job was this?',
@@ -249,7 +259,7 @@
   document.addEventListener('click', (e) => {
     if (!e.isTrusted || !chrome.runtime?.id) return;
     const button = e.composedPath().find((n) => n instanceof Element && n.matches('button, input[type=submit], [role=button], a'));
-    if (!button || !isSubmitLabel(button.innerText || button.value || button.getAttribute('aria-label'))) return;
+    if (!button || !isSubmitButton(button)) return;
     intent = {
       at: Date.now(), job, key: page.specific ? page.key : null,
       baseline: countConfirmations(document.body.innerText),
@@ -279,7 +289,7 @@
       await reportSubmission(null, page.specific ? page.key : null);
       return;
     }
-    const { intent: carried } = await send({ type: 'hello' });
+    const { intent: carried } = await send({ type: 'hello', since: performance.timeOrigin });
     if (carried && !intent) {
       const sameJob = !page.specific || !carried.job || carried.job.key === page.key;
       if (sameJob) intent = { at: carried.at, job: carried.job, key: carried.job?.key || null, baseline: 0 };

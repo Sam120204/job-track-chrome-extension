@@ -1,5 +1,5 @@
-import { STATUSES, isFollowUpDue, localDay, safeUrl, toCsv } from '../lib/jobs.js';
-import { el, label, showDay, stage } from './common.js';
+import { STATUSES, isFollowUpDue, localDay, matches, safeUrl, toCsv } from '../lib/jobs.js';
+import { el, jobRow, label, monogram, showDay } from './common.js';
 
 const $ = (id) => document.getElementById(id);
 const form = $('form');
@@ -23,27 +23,23 @@ function notify(text, isError = false) {
 const inFilter = (j, f) => (f === 'due' ? isFollowUpDue(j) : !f || j.status === f);
 
 function visibleJobs() {
-  const words = $('search').value.toLowerCase().split(/\s+/).filter(Boolean);
   const day = (j) => j.appliedAt || localDay(new Date(j.savedAt));
   const order = {
     recent: (a, b) => day(b).localeCompare(day(a)) || b.savedAt.localeCompare(a.savedAt),
     followUp: (a, b) => (a.followUpAt || '9999').localeCompare(b.followUpAt || '9999'),
     company: (a, b) => a.company.localeCompare(b.company),
   };
-  return jobs.filter((j) => {
-    const text = [j.title, j.company, j.location, j.notes, j.contact, j.description].join(' ').toLowerCase();
-    return inFilter(j, filter) && words.every((w) => text.includes(w));
-  }).sort(order[$('sort').value]);
+  return jobs.filter((j) => inFilter(j, filter) && matches(j, $('search').value))
+    .sort(order[$('sort').value]);
 }
 
 function renderFilters() {
   const focused = $('filters').contains(document.activeElement);
-  const choices = [['', 'All'], ['due', 'Follow up'], ...STATUSES.map((s) => [s, label(s)])];
+  const choices = [['', 'All jobs'], ['due', 'Follow up'], ...STATUSES.map((s) => [s, label(s)])];
   $('filters').replaceChildren(...choices
     .map(([value, text]) => [value, text, jobs.filter((j) => inFilter(j, value)).length])
-    .filter(([value, , count]) => count || !value || value === filter)
     .map(([value, text, count]) => {
-      const button = el('button', 'quiet', `${text} `, el('span', '', String(count)));
+      const button = el('button', value === 'due' && count ? 'quiet is-due' : 'quiet', `${text} `, el('span', 'dates', String(count)));
       button.ariaPressed = String(value === filter);
       button.onclick = () => {
         filter = value;
@@ -51,20 +47,14 @@ function renderFilters() {
       };
       return button;
     }));
+  $('listTitle').textContent = choices.find(([value]) => value === filter)[1];
   if (focused) $('filters').querySelector('[aria-pressed="true"]').focus();
 }
 
 function row(j) {
-  const due = isFollowUpDue(j);
-  const date = due ? `Follow up ${showDay(j.followUpAt)}` : showDay(j.appliedAt || localDay(new Date(j.savedAt)));
-  const button = el('button', 'job',
-    el('strong', 'truncate', j.title || 'Untitled'), stage(j.status),
-    el('span', 'truncate muted', [j.company, j.location].filter(Boolean).join(' · ')),
-    el('span', due ? 'dates due' : 'dates muted', date));
-  button.dataset.id = j.id;
-  button.ariaCurrent = String(j.id === openId);
-  button.onclick = () => { location.hash = j.id; };
-  return el('li', '', button);
+  const item = jobRow(j, () => { location.hash = j.id; });
+  item.firstChild.ariaCurrent = String(j.id === openId);
+  return item;
 }
 
 function renderEmpty() {
@@ -98,6 +88,7 @@ function renderList() {
 // --- One job ----------------------------------------------------------------
 
 function fill(job) {
+  $('monogram').replaceChildren(monogram(job));
   $('title').textContent = job.title || 'Untitled';
   $('summary').textContent = [job.company, job.location, job.salary].filter(Boolean).join(' · ');
   $('link').hidden = !safeUrl(job.url);
@@ -110,7 +101,6 @@ function renderJob() {
   const job = jobs.find((j) => j.id === openId);
   document.body.classList.toggle('showing', Boolean(job));
   $('job').hidden = !job;
-  $('placeholder').hidden = Boolean(job);
   if (job) fill(job);
 }
 
@@ -142,6 +132,13 @@ form.oninput = (e) => {
   clearTimeout(typing);
   typing = setTimeout(() => id === openId && saveField(id, e.target), 400);
 };
+
+// The same for the short fields, which otherwise save only when focus leaves them.
+document.addEventListener('visibilitychange', () => {
+  const field = document.activeElement;
+  if (!document.hidden || !openId || !form.contains(field)) return;
+  if (field.value !== jobs.find((j) => j.id === openId)?.[field.name]) saveField(openId, field);
+});
 
 $('back').onclick = () => { location.hash = ''; };
 $('delete').onclick = () => {
